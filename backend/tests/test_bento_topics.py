@@ -17,15 +17,16 @@ os.environ["CLERK_PUBLISHABLE_KEY"] = "pk_test_" + base64.b64encode(b"test.clerk
 os.environ.pop("VERCEL", None)
 os.environ["FREE_DAILY_AI"] = "50"
 
+import sys  # noqa: E402
+from pathlib import Path  # noqa: E402
+
 import jwt  # noqa: E402
 from cryptography.hazmat.primitives.asymmetric import rsa  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-import sys  # noqa: E402
-from pathlib import Path  # noqa: E402
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # the backend modules sit one folder up
-import users  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the backend modules sit one folder up
 import main  # noqa: E402
+import users  # noqa: E402
 from ai import utils as ai_utils  # noqa: E402
 
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -41,7 +42,9 @@ users._jwks = FakeJwks()
 
 def auth(sub):
     now = int(time.time())
-    token = jwt.encode({"sub": sub, "iat": now, "exp": now + 300, "iss": "https://test.clerk.accounts.dev"}, KEY, algorithm="RS256")
+    token = jwt.encode(
+        {"sub": sub, "iat": now, "exp": now + 300, "iss": "https://test.clerk.accounts.dev"}, KEY, algorithm="RS256"
+    )
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -51,11 +54,28 @@ calls = []
 async def fake_ai(system_prompt="", user_prompt="", fast=False, **k):
     calls.append(("menu" if "plan bite-sized" in system_prompt else "write", fast))
     if "plan bite-sized" in system_prompt:
-        lessons = [{"id": f"idea-{i}", "title": f"Idea {i}", "hook": f"Why idea {i} matters", "keys": ["llm", "tokens"]} for i in range(8)]
-        lessons.insert(3, {"id": "idea-2", "title": "Idea 2 again", "hook": "a repeat"})   # a repeated id: dropped
+        lessons = [
+            {"id": f"idea-{i}", "title": f"Idea {i}", "hook": f"Why idea {i} matters", "keys": ["llm", "tokens"]}
+            for i in range(8)
+        ]
+        lessons.insert(3, {"id": "idea-2", "title": "Idea 2 again", "hook": "a repeat"})  # a repeated id: dropped
         return json.dumps({"lessons": lessons})
-    return json.dumps({"lessons": [{"n": i + 1, "body": f"Body {i + 1}.", "analogy": "Like a kitchen.", "q": "Why?", "a": "Because.",
-                                    "follow": ["And then?"], "diagram": {"type": "flow", "nodes": ["a", "b", "c"]}} for i in range(8)]})
+    return json.dumps(
+        {
+            "lessons": [
+                {
+                    "n": i + 1,
+                    "body": f"Body {i + 1}.",
+                    "analogy": "Like a kitchen.",
+                    "q": "Why?",
+                    "a": "Because.",
+                    "follow": ["And then?"],
+                    "diagram": {"type": "flow", "nodes": ["a", "b", "c"]},
+                }
+                for i in range(8)
+            ]
+        }
+    )
 
 
 ai_utils.generate_multi_provider_completion = fake_ai
@@ -71,8 +91,13 @@ r = client.post("/api/bento/topics", json={"name": "  Large   language models "}
 assert r.status_code == 200, r.text
 topic = r.json()["topic"]
 assert topic["name"] == "Large language models" and topic["slug"] == "large-language-models", topic
-assert len(topic["lessons"]) == 8 and all(l["pending"] and l["track"] == "t:large-language-models" for l in topic["lessons"]), topic
-assert topic["lessons"][0]["id"] == "large-language-models--idea-0" and calls == [("menu", True)], (topic["lessons"][0], calls)
+assert len(topic["lessons"]) == 8 and all(
+    l["pending"] and l["track"] == "t:large-language-models" for l in topic["lessons"]
+), topic
+assert topic["lessons"][0]["id"] == "large-language-models--idea-0" and calls == [("menu", True)], (
+    topic["lessons"][0],
+    calls,
+)
 
 # adding it again (any spacing or case) spends nothing
 r = client.post("/api/bento/topics", json={"name": "large language MODELS"}, headers=A)
@@ -82,7 +107,9 @@ assert r.status_code == 200 and r.json()["topic"]["slug"] == "large-language-mod
 r = client.post("/api/bento/topics/large-language-models/write", headers=A)
 assert r.status_code == 200, r.text
 written = r.json()["topic"]["lessons"]
-assert all("pending" not in l and l["en"]["body"] and l["diagram"]["nodes"] == ["a", "b", "c"] for l in written), written[0]
+assert all("pending" not in l and l["en"]["body"] and l["diagram"]["nodes"] == ["a", "b", "c"] for l in written), (
+    written[0]
+)
 assert written[4]["en"]["body"] == "Body 5." and calls[-1] == ("write", True), (written[4], calls)
 r = client.post("/api/bento/topics/large-language-models/write", headers=A)
 assert r.status_code == 200 and len(calls) == 2, calls

@@ -20,9 +20,9 @@ router = APIRouter()
 class ChatRequest(BaseModel):
     message: str = Field(..., max_length=8000)
     history: list[dict] = []  # [{role: "user"/"assistant", content: "..."}]
-    chat_id: Optional[str] = None   # the register chapter this message belongs to
-    think_ms: Optional[int] = Field(None, ge=0, le=1000 * 60 * 60)   # the practice stopwatch, if it was running
-    stream: bool = False   # the page asks for the answer word by word; older callers still get JSON
+    chat_id: Optional[str] = None  # the register chapter this message belongs to
+    think_ms: Optional[int] = Field(None, ge=0, le=1000 * 60 * 60)  # the practice stopwatch, if it was running
+    stream: bool = False  # the page asks for the answer word by word; older callers still get JSON
 
 
 @router.post("/api/chat")
@@ -48,25 +48,46 @@ async def api_chat(req: ChatRequest):
 
         learning_triggers = [
             # Direct instruction triggers
-            "remember", "always", "never", "rule", "instruction", "preference",
-            "should answer", "should not", "don't mention", "stop saying",
+            "remember",
+            "always",
+            "never",
+            "rule",
+            "instruction",
+            "preference",
+            "should answer",
+            "should not",
+            "don't mention",
+            "stop saying",
             # Language/style triggers
-            "answer in hinglish", "answer in english", "speak in", "use hinglish",
-            "more casual", "more formal", "shorter answers", "longer answers",
+            "answer in hinglish",
+            "answer in english",
+            "speak in",
+            "use hinglish",
+            "more casual",
+            "more formal",
+            "shorter answers",
+            "longer answers",
             # Correction triggers
-            "that's wrong", "correct this", "actually it's", "the right answer is",
-            "change the way", "improve how", "fix the",
+            "that's wrong",
+            "correct this",
+            "actually it's",
+            "the right answer is",
+            "change the way",
+            "improve how",
+            "fix the",
             # Project/fact triggers
-            "my project", "i actually", "i worked on", "the tech stack is",
-            "i used", "we built", "my role was",
+            "my project",
+            "i actually",
+            "i worked on",
+            "the tech stack is",
+            "i used",
+            "we built",
+            "my role was",
         ]
 
         if any(trigger in lower_msg for trigger in learning_triggers):
             timestamp_key = f"CHAT_LEARNED_{int(time.time())}"
-            context_engine.add_custom_context(
-                timestamp_key,
-                f"User Instruction from Chat: {user_msg}"
-            )
+            context_engine.add_custom_context(timestamp_key, f"User Instruction from Chat: {user_msg}")
             logger.info(f"Saved chat preference [{timestamp_key}]: '{user_msg[:60]}...'")
 
         system_prompt = f"""You are Vettly — operating as {who()}, in an interview readiness and mock practice session.
@@ -92,24 +113,35 @@ If the user specifies an instruction, preference, correction, or rule about how 
 3. Explain that Vettly will now follow this rule in all future practice and prep sessions."""
 
         if req.stream:
-            store = chat_store.instance()   # this request's own chapter store, held for when the answer has finished
+            store = chat_store.instance()  # this request's own chapter store, held for when the answer has finished
             past = req.history[-20:]
-            if past and past[-1].get("role") == "user" and (past[-1].get("content") or "").strip() == req.message.strip():
-                past = past[:-1]   # the page sends the new question in the history too
+            if (
+                past
+                and past[-1].get("role") == "user"
+                and (past[-1].get("content") or "").strip() == req.message.strip()
+            ):
+                past = past[:-1]  # the page sends the new question in the history too
 
             async def stream():
                 parts: list[str] = []
                 try:
                     if llm._usable("GEMINI_API_KEY") and not (allowance.own_custom.get() or {}).get("first"):
                         try:
-                            async for chunk in llm.stream_gemini_chat(system_prompt, past + [{"role": "user", "content": req.message}]):
+                            async for chunk in llm.stream_gemini_chat(
+                                system_prompt, past + [{"role": "user", "content": req.message}]
+                            ):
                                 parts.append(chunk)
                                 yield chunk
                         except Exception as e:
                             logger.warning(f"Copilot Gemini stream failed ({type(e).__name__}); falling back")
-                    if not parts:   # no Gemini key, or it failed before writing: the router answers in one piece
-                        text = await llm.generate_multi_provider_completion(system_prompt=system_prompt, user_prompt=req.message,
-                                                                        history=past, max_tokens=1000, temperature=0.7)
+                    if not parts:  # no Gemini key, or it failed before writing: the router answers in one piece
+                        text = await llm.generate_multi_provider_completion(
+                            system_prompt=system_prompt,
+                            user_prompt=req.message,
+                            history=past,
+                            max_tokens=1000,
+                            temperature=0.7,
+                        )
                         parts.append(text)
                         yield text
                 except Exception as e:
@@ -118,10 +150,14 @@ If the user specifies an instruction, preference, correction, or rule about how 
                         yield f"Error: {e}"
                         return
                 finally:
-                    if parts:   # whatever was written is kept, even if the reader left mid-answer
+                    if parts:  # whatever was written is kept, even if the reader left mid-answer
                         store.add_message("assistant", "".join(parts), ms=int((time.monotonic() - started) * 1000))
 
-            return StreamingResponse(stream(), media_type="text/plain; charset=utf-8", headers={"Content-Encoding": "identity", "Cache-Control": "no-cache"})
+            return StreamingResponse(
+                stream(),
+                media_type="text/plain; charset=utf-8",
+                headers={"Content-Encoding": "identity", "Cache-Control": "no-cache"},
+            )
 
         reply_text = await llm.generate_multi_provider_completion(
             system_prompt=system_prompt,
@@ -256,7 +292,7 @@ Provide the clean spoken technical expansion with a real-life example."""
         )
 
         # Clean any stray asterisks
-        reply_text = reply_text.replace('*', '')
+        reply_text = reply_text.replace("*", "")
 
         return {"status": "success", "detailed_answer": reply_text}
     except Exception as e:
@@ -301,9 +337,14 @@ OUTPUT: Return a JSON array of extracted instructions. Each item:
 If no actionable instructions were found, return an empty array: []
 Return ONLY the JSON array."""
 
-        content = (await llm.generate_multi_provider_completion(
-            system_prompt=analysis_prompt, user_prompt=f"CONVERSATION:\n{convo_text}", max_tokens=2000, temperature=0.3,
-        )).strip()
+        content = (
+            await llm.generate_multi_provider_completion(
+                system_prompt=analysis_prompt,
+                user_prompt=f"CONVERSATION:\n{convo_text}",
+                max_tokens=2000,
+                temperature=0.3,
+            )
+        ).strip()
 
         # Parse JSON
         if "```json" in content:
@@ -314,7 +355,7 @@ Return ONLY the JSON array."""
         start = content.find("[")
         end = content.rfind("]")
         if start != -1 and end != -1:
-            content = content[start:end + 1]
+            content = content[start : end + 1]
 
         instructions = json.loads(content)
 
@@ -326,10 +367,7 @@ Return ONLY the JSON array."""
         for item in instructions:
             if isinstance(item, dict) and item.get("instruction"):
                 key = f"CHAT_ANALYZED_{item.get('type', 'RULE')}_{int(time.time())}_{saved_count}"
-                context_engine.add_custom_context(
-                    key,
-                    f"[{item.get('type', 'RULE')}] {item['instruction']}"
-                )
+                context_engine.add_custom_context(key, f"[{item.get('type', 'RULE')}] {item['instruction']}")
                 saved_count += 1
 
         logger.info(f"Chat analysis complete: {saved_count} preferences extracted and saved")

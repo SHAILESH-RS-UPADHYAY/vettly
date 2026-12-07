@@ -16,7 +16,15 @@ from ai import utils as llm
 from ai.humanizer import Humanizer
 from ai.prompts import REFINE_SYSTEM_PROMPT, REFINE_USER_TEMPLATE
 from ai.qa_generator import DIFFICULTY_RULES
-from state import answer_validator, candidate_context, context_engine, has_any_context, profile_store, qa_cache, qa_generator
+from state import (
+    answer_validator,
+    candidate_context,
+    context_engine,
+    has_any_context,
+    profile_store,
+    qa_cache,
+    qa_generator,
+)
 
 logger = logging.getLogger("vettly.prep")
 router = APIRouter()
@@ -47,13 +55,16 @@ async def prep_categories():
                 "and include BEHAVIORAL and HR_CULTURE_FIT. Use the field's own words."
             ),
             user_prompt=f"Field: {field}\nTarget role: {role or 'any role in this field'}\nLevel: {prof.get('level') or 'any'}",
-            max_tokens=600, temperature=0.4, json_mode=True, fast=True,
+            max_tokens=600,
+            temperature=0.4,
+            json_mode=True,
+            fast=True,
         )
-    except Exception as e:   # no AI key yet, or the provider is down: keep the standard tiles
+    except Exception as e:  # no AI key yet, or the provider is down: keep the standard tiles
         logger.warning(f"Field categories unavailable: {e}")
         return {"categories": None}
     try:
-        items = json.loads(raw[raw.find("{"): raw.rfind("}") + 1])["categories"]
+        items = json.loads(raw[raw.find("{") : raw.rfind("}") + 1])["categories"]
         cats = []
         for c in items:
             cid = re.sub(r"[^A-Z0-9_]", "_", str(c.get("id", "")).upper())[:40].strip("_")
@@ -104,19 +115,19 @@ async def refine_answer(request: Request):
         )
         qa_cache.update_entry(index, answer=new_answer)
         qa_cache.save()
-        
+
         # Save to permanent context as well
         structured = context_engine.get_structured_context()
         if "qa_bank" not in structured:
             structured["qa_bank"] = []
-        
+
         # Check if the question exists, if so update it, otherwise add it
         existing = next((q for q in structured["qa_bank"] if q["question"] == entry["question"]), None)
         if existing:
             existing["answer"] = new_answer
         else:
             structured["qa_bank"].append({"question": entry["question"], "answer": new_answer})
-        
+
         context_engine.set_structured_context(structured)
 
         logger.info(f"Refined Q&A #{index}: {instruction[:50]}...")
@@ -151,6 +162,7 @@ async def prepare_feedback(request: Request):
 
 # ─── One question at a time ───────────────────────────────────
 
+
 def _level(value) -> str:
     """easy | medium | hard; anything else is medium (the default)."""
     value = str(value or "").lower()
@@ -181,7 +193,9 @@ async def prepare_single_question(request: Request):
         if not has_any_context():
             return JSONResponse(
                 status_code=400,
-                content={"error": "Tell Vettly your field and role first (Settings → Edit profile), or add a resume in Agent Toolbelt."},
+                content={
+                    "error": "Tell Vettly your field and role first (Settings → Edit profile), or add a resume in Agent Toolbelt."
+                },
             )
 
         full_context = candidate_context()
@@ -212,13 +226,14 @@ async def prepare_single_question(request: Request):
         # the wait, so it is only done when the first call left it empty; the humanizer (no AI) still cleans it up.
         answer = ""
         if str(result.get("answer") or "").strip():
-            own = Humanizer()   # its own, so another request's language never leaks in
+            own = Humanizer()  # its own, so another request's language never leaks in
             own.set_language(language.lower())
             answer = own.humanize(str(result["answer"]).strip())
         validated = {"score": 7.0, "iterations": 0}
         if not answer:
             validated = await answer_validator.generate_validated_answer(
-                question=result["question"], context=full_context, quick_mode=True, language=language.lower())
+                question=result["question"], context=full_context, quick_mode=True, language=language.lower()
+            )
             answer = validated["answer"]
 
         # Add to cache
@@ -227,7 +242,7 @@ async def prepare_single_question(request: Request):
             answer=answer,
             category=result.get("category", category),
             keywords=result.get("keywords", []),
-            difficulty=difficulty,   # the level that was asked for, whatever the model labelled it
+            difficulty=difficulty,  # the level that was asked for, whatever the model labelled it
             score=validated.get("score", 7.0),
             iterations=validated.get("iterations", 0),
         )
@@ -258,7 +273,7 @@ async def prepare_single_question(request: Request):
 
 
 # ─── MCQ practice (Prep Studio's second tab) ──────────────────
-MCQ_KEEP = 200   # the newest ones are kept
+MCQ_KEEP = 200  # the newest ones are kept
 
 
 def _mcqs() -> list:
@@ -279,7 +294,12 @@ async def generate_mcqs(request: Request):
     if not re.fullmatch(r"[A-Z][A-Z0-9_]{1,39}", category):
         return JSONResponse(status_code=400, content={"error": "Invalid category name."})
     if not has_any_context():
-        return JSONResponse(status_code=400, content={"error": "Tell Vettly your field and role first (Settings → Edit profile), or add a resume in Agent Toolbelt."})
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": "Tell Vettly your field and role first (Settings → Edit profile), or add a resume in Agent Toolbelt."
+            },
+        )
     difficulty, subject = _level(data.get("difficulty")), _subject(data.get("subject"))
     try:
         count = max(1, min(int(data.get("count") or 5), 10))
@@ -287,7 +307,11 @@ async def generate_mcqs(request: Request):
         count = 5
     items = _mcqs()
     avoid = "\n".join(f"- {m['question']}" for m in items[-15:])
-    area = f'the subject "{subject}"' if subject else f'the "{category.replace("_", " ").title()}" area of interviews for this candidate\'s field and role'
+    area = (
+        f'the subject "{subject}"'
+        if subject
+        else f'the "{category.replace("_", " ").title()}" area of interviews for this candidate\'s field and role'
+    )
     try:
         raw = await llm.generate_multi_provider_completion(
             system_prompt=(
@@ -300,9 +324,11 @@ async def generate_mcqs(request: Request):
                 + (f"\nDo NOT repeat these:\n{avoid}" if avoid else "")
             ),
             user_prompt=f"CANDIDATE CONTEXT (for their field, role and level):\n{candidate_context()[:12000]}",
-            max_tokens=400 * count + 400, temperature=0.8, json_mode=True,
+            max_tokens=400 * count + 400,
+            temperature=0.8,
+            json_mode=True,
         )
-        got = json.loads(raw[raw.find("{"): raw.rfind("}") + 1])["mcqs"]
+        got = json.loads(raw[raw.find("{") : raw.rfind("}") + 1])["mcqs"]
     except Exception as e:
         logger.error(f"MCQ generation failed: {e}")
         return JSONResponse(status_code=500, content={"error": "Couldn't write MCQs just now. Try again in a moment."})
@@ -315,10 +341,20 @@ async def generate_mcqs(request: Request):
             continue
         if not str(m.get("question", "")).strip() or len(opts) != 4 or len(set(opts)) != 4 or not 0 <= right < 4:
             continue
-        order = random.sample(range(4), 4)   # models favour option A: the right one lands anywhere
-        added.append({"id": f"m{stamp}{len(added)}", "question": str(m["question"]).strip()[:600], "options": [opts[i] for i in order],
-                      "answer": order.index(right), "why": str(m.get("why", "")).strip()[:500], "category": category,
-                      "difficulty": difficulty, "subject": subject, "pick": None})
+        order = random.sample(range(4), 4)  # models favour option A: the right one lands anywhere
+        added.append(
+            {
+                "id": f"m{stamp}{len(added)}",
+                "question": str(m["question"]).strip()[:600],
+                "options": [opts[i] for i in order],
+                "answer": order.index(right),
+                "why": str(m.get("why", "")).strip()[:500],
+                "category": category,
+                "difficulty": difficulty,
+                "subject": subject,
+                "pick": None,
+            }
+        )
     if not added:
         return JSONResponse(status_code=500, content={"error": "Couldn't write MCQs just now. Try again in a moment."})
     items = (items + added)[-MCQ_KEEP:]

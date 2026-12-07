@@ -45,6 +45,7 @@ async def clear_history():
 
 # ─── Recycle Bin Endpoints ─────────────────────────────────────
 
+
 @router.get("/api/recycle-bin")
 async def get_recycle_bin():
     """Get all items in the Recycle Bin (sessions and chats)."""
@@ -73,11 +74,13 @@ async def restore_recycle_bin_item(req: RecycleActionRequest):
             item = recycle_bin_store.take_chat_item(req.id)
             if item is None:
                 return JSONResponse(status_code=404, content={"error": "Chat not found in The Attic"})
-            if item.get("chapter"):   # a whole chapter goes back into the register, opened
+            if item.get("chapter"):  # a whole chapter goes back into the register, opened
                 ch = chat_store.restore(item["chapter"])
                 return {"status": "success", "message": "Chapter restored to your register", "chapter": ch}
-            msgs = item.get("messages", [])   # an older batch of messages becomes a chapter of its own
-            ch = chat_store.restore({"id": item.get("id", "ch_restored"), "title": "Restored conversation", "messages": msgs})
+            msgs = item.get("messages", [])  # an older batch of messages becomes a chapter of its own
+            ch = chat_store.restore(
+                {"id": item.get("id", "ch_restored"), "title": "Restored conversation", "messages": msgs}
+            )
             return {"status": "success", "message": f"Restored {len(msgs)} messages as a chapter", "chapter": ch}
         return JSONResponse(status_code=400, content={"error": "Invalid item_type"})
     except Exception as e:

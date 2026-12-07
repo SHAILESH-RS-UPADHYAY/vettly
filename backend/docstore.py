@@ -37,11 +37,13 @@ class _Sql:
     def __init__(self, url: str):
         if url.startswith("sqlite:///"):
             import sqlite3
-            path = url[len("sqlite:///"):]
+
+            path = url[len("sqlite:///") :]
             self._connect = lambda: sqlite3.connect(path, check_same_thread=False, isolation_level=None)
             self._p = "?"
         else:
             import psycopg  # only needed when the app runs against Postgres
+
             self._connect = lambda: psycopg.connect(url, autocommit=True)
             self._p = "%s"
         self._conn = None

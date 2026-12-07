@@ -75,12 +75,12 @@ class GitHubScraper:
     ) -> dict:
         """
         Scrape a GitHub user's profile and repo details.
-        
+
         Args:
             username: GitHub username.
             repo_names: Optional list of specific repo names to fetch.
                         If None, fetches the most popular repos.
-                        
+
         Returns:
             Dict with profile info and repo details.
         """
@@ -102,13 +102,13 @@ class GitHubScraper:
             for repo in repos:
                 readme = await self._fetch_readme(client, username, repo["name"])
                 structure = await self._fetch_structure(client, username, repo)
-                
+
                 summary = ""
                 if structure:
                     summary += f"{structure}\n\n"
                 if readme:
                     summary += self._summarize_readme(readme)
-                
+
                 if summary:
                     repo["readme_summary"] = summary
 
@@ -129,15 +129,17 @@ class GitHubScraper:
                 )
                 response.raise_for_status()
                 repos_data = response.json()
-                
+
                 repos = []
                 for repo in repos_data:
                     if not repo.get("fork", False):
-                        repos.append({
-                            "name": repo.get("name", ""),
-                            "description": repo.get("description", ""),
-                            "updated_at": repo.get("updated_at", ""),
-                        })
+                        repos.append(
+                            {
+                                "name": repo.get("name", ""),
+                                "description": repo.get("description", ""),
+                                "updated_at": repo.get("updated_at", ""),
+                            }
+                        )
                 return repos
             except httpx.HTTPStatusError as e:
                 logger.error(f"Failed to fetch repo list for {username}: {e}")
@@ -201,10 +203,7 @@ class GitHubScraper:
     ) -> Optional[dict]:
         """Fetch details for a specific repo."""
         try:
-            response = await self._get(
-                client,
-                f"{GITHUB_API_BASE}/repos/{username}/{repo_name}"
-            )
+            response = await self._get(client, f"{GITHUB_API_BASE}/repos/{username}/{repo_name}")
             response.raise_for_status()
             return self._extract_repo_info(response.json())
         except httpx.HTTPStatusError:
@@ -239,7 +238,7 @@ class GitHubScraper:
         """Fetch the recursive file tree and actual source code of key files."""
         repo_name = repo["name"]
         branch = repo.get("default_branch", "main")
-        
+
         try:
             # 1. Fetch recursive tree
             response = await self._get(
@@ -249,75 +248,102 @@ class GitHubScraper:
             if response.status_code != 200:
                 # Fallback to main/master if default is wrong
                 response = await self._get(
-                    client,
-                    f"{GITHUB_API_BASE}/repos/{username}/{repo_name}/git/trees/master?recursive=1"
+                    client, f"{GITHUB_API_BASE}/repos/{username}/{repo_name}/git/trees/master?recursive=1"
                 )
                 if response.status_code != 200:
                     return None
-                    
+
             tree_data = response.json().get("tree", [])
-            
+
             # Filter files
-            important_extensions = (".py", ".js", ".ts", ".tsx", ".jsx", ".java", ".go", ".cpp", ".c", ".h", ".cs", ".rb", ".php", ".swift", ".kt", ".rs", ".sql")
-            exclude_dirs = ("/node_modules/", "/venv/", "/.venv/", "/env/", "/build/", "/dist/", "/.git/", "/__pycache__/", "/out/")
+            important_extensions = (
+                ".py",
+                ".js",
+                ".ts",
+                ".tsx",
+                ".jsx",
+                ".java",
+                ".go",
+                ".cpp",
+                ".c",
+                ".h",
+                ".cs",
+                ".rb",
+                ".php",
+                ".swift",
+                ".kt",
+                ".rs",
+                ".sql",
+            )
+            exclude_dirs = (
+                "/node_modules/",
+                "/venv/",
+                "/.venv/",
+                "/env/",
+                "/build/",
+                "/dist/",
+                "/.git/",
+                "/__pycache__/",
+                "/out/",
+            )
             exclude_files = ("package-lock.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock")
-            
+
             paths = []
             source_files = []
-            
+
             for item in tree_data:
                 path = item["path"]
                 # Skip junk folders entirely from the tree
                 if any(ex in f"/{path}/" for ex in exclude_dirs):
                     continue
-                
+
                 # Format path with icon for tree visualization
                 icon = "📁" if item["type"] == "tree" else "📄"
                 paths.append(f"{icon} {path}")
-                
+
                 # Identify source code files to fetch raw content
                 if item["type"] == "blob":
                     is_source = any(path.endswith(ext) for ext in important_extensions)
                     is_not_excluded = not any(path.endswith(ex) for ex in exclude_files)
                     if is_source and is_not_excluded:
                         source_files.append(path)
-                        
+
             # Format the tree overview
             # Truncate tree list if massive
             if len(paths) > 200:
                 tree_str = "### Recursive File Tree (Truncated):\n" + "\n".join(paths[:200]) + "\n... plus more"
             else:
                 tree_str = "### Recursive File Tree:\n" + "\n".join(paths)
-            
+
             # 2. Fetch content for top N files
             # Prioritize files in root or shallow directories
-            source_files.sort(key=lambda x: (x.count("/"), len(x))) 
-            
+            source_files.sort(key=lambda x: (x.count("/"), len(x)))
+
             char_budget = 15000  # Leave some room in the 20k budget for README and Tree
             current_chars = len(tree_str)
             code_blocks = []
-            
+
             for file_path in source_files[:15]:  # Fetch up to top 15 key files
                 if current_chars >= char_budget:
                     break
-                    
+
                 file_res = await self._get(
                     client,
                     f"{GITHUB_API_BASE}/repos/{username}/{repo_name}/contents/{file_path}",
                     headers={**self._headers, "Accept": "application/vnd.github.raw"},
                 )
-                
+
                 if file_res.status_code == 200:
                     content = file_res.text
                     if len(content) > 2500:  # Truncate massive individual files
                         content = content[:2500] + "\n...[TRUNCATED]..."
-                        
+
                     block = f"### Source File: {file_path}\n```\n{content}\n```\n"
                     code_blocks.append(block)
                     current_chars += len(block)
-                    
+
             return tree_str + "\n\n### Extracted Code Logic:\n" + "\n".join(code_blocks)
-            
+
         except Exception as e:
             logger.error(f"Failed deep fetch for {repo_name}: {e}")
             return None

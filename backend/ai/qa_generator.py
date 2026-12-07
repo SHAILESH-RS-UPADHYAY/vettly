@@ -33,7 +33,7 @@ class QAGenerator:
     ) -> Optional[dict]:
         """
         Generate exactly ONE question + answer for a specific category.
-        
+
         Args:
             context: Full candidate context.
             category: One of BEHAVIORAL, TECHNICAL, PROJECT_DEEP_DIVE, etc.
@@ -41,7 +41,7 @@ class QAGenerator:
             company: Target company name.
             language: ENGLISH or HINGLISH.
             existing_questions: List of already-generated question texts.
-        
+
         Returns:
             Single question dict or None if generation fails.
         """
@@ -78,8 +78,10 @@ class QAGenerator:
 
         focus += "\n" + DIFFICULTY_RULES.get(difficulty, DIFFICULTY_RULES["medium"])
         if subject:
-            focus += (f'\nSUBJECT: the question MUST test "{subject}", the way an interviewer for the role the candidate '
-                      "is aiming at would ask it. Stay on that subject even if it is outside their main field.")
+            focus += (
+                f'\nSUBJECT: the question MUST test "{subject}", the way an interviewer for the role the candidate '
+                "is aiming at would ask it. Stay on that subject even if it is outside their main field."
+            )
 
         if language == "HINGLISH":
             lang_rules = """- LANGUAGE: Generate both the QUESTION and the ANSWER in authentic, casual Hinglish (Hindi written in English alphabet mixed with English technical terms).
@@ -113,6 +115,7 @@ Generate exactly 1 {category} question with answer. Return ONLY a single JSON ob
 
         try:
             from ai.utils import generate_multi_provider_completion
+
             content = await generate_multi_provider_completion(
                 system_prompt=single_prompt,
                 user_prompt=user_prompt,
@@ -142,7 +145,7 @@ Generate exactly 1 {category} question with answer. Return ONLY a single JSON ob
                 start = content.find("{")
                 end = content.rfind("}")
                 if start != -1 and end != -1 and end > start:
-                    content = content[start:end + 1]
+                    content = content[start : end + 1]
                 result = json.loads(content)
 
             if isinstance(result, dict) and result.get("question"):
@@ -156,4 +159,3 @@ Generate exactly 1 {category} question with answer. Return ONLY a single JSON ob
         except Exception as e:
             logger.error(f"Single question generation error: {e}")
             return None
-

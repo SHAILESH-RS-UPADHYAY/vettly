@@ -26,11 +26,15 @@ class QACache:
 
     def save(self) -> None:
         """Persist this user's prepared Q&A pairs."""
-        docstore.save(self._user, "qa_cache", {
-            "entries": self._entries,
-            "last_updated": datetime.now().isoformat(),
-            "total_entries": len(self._entries),
-        })
+        docstore.save(
+            self._user,
+            "qa_cache",
+            {
+                "entries": self._entries,
+                "last_updated": datetime.now().isoformat(),
+                "total_entries": len(self._entries),
+            },
+        )
 
     def add_entry(
         self,
@@ -55,10 +59,7 @@ class QACache:
         }
 
         # Replace if same question exists
-        self._entries = [
-            e for e in self._entries
-            if e["question"].strip().lower() != question.strip().lower()
-        ]
+        self._entries = [e for e in self._entries if e["question"].strip().lower() != question.strip().lower()]
         self._entries.append(entry)
 
     def get_all(self) -> list[dict]:
@@ -67,7 +68,7 @@ class QACache:
 
     def update_entry(self, index: int, **kwargs) -> None:
         """Update fields of a specific Q&A entry by index.
-        
+
         Supports updating: answer, user_rating, score, etc.
         """
         if 0 <= index < len(self._entries):

@@ -84,10 +84,13 @@ async def suggest_subjects():
                     "Excel, basic Python and AI tools). Names are short, concrete and distinct: no sentences, no duplicates."
                 ),
                 user_prompt=f"Field: {field or 'not given'}\nTarget role: {role or 'any role in this field'}\nLevel: {prof.get('level') or 'any'}",
-                max_tokens=900, temperature=0.4, json_mode=True, fast=True,
+                max_tokens=900,
+                temperature=0.4,
+                json_mode=True,
+                fast=True,
             )
-            items = json.loads(raw[raw.find("{"): raw.rfind("}") + 1])["subjects"]
-        except Exception as e:   # no key, no answers left, or a bad reply: the page keeps its plain suggestions
+            items = json.loads(raw[raw.find("{") : raw.rfind("}") + 1])["subjects"]
+        except Exception as e:  # no key, no answers left, or a bad reply: the page keeps its plain suggestions
             logger.warning(f"Role kit unavailable: {e}")
             return {"suggested": [], "subjects": prof.get("subjects") or []}
         seen, clean = set(), []
@@ -103,12 +106,22 @@ async def suggest_subjects():
         seeded = False
         if not prof.get("subjects") and prof.get("kit_seeded") != key:
             prof["kit_seeded"] = key
-            profile_store.set_subjects([s["name"] for s in kit["subjects"][:5]])   # saves the profile too
+            profile_store.set_subjects([s["name"] for s in kit["subjects"][:5]])  # saves the profile too
             seeded = True
         else:
             docstore.save(users.user_id(), "profile", prof)
-        return {"suggested": kit["subjects"], "subjects": prof.get("subjects") or [], "seeded": seeded, "role": role or field}
-    return {"suggested": kit.get("subjects", []), "subjects": prof.get("subjects") or [], "seeded": False, "role": role or field}
+        return {
+            "suggested": kit["subjects"],
+            "subjects": prof.get("subjects") or [],
+            "seeded": seeded,
+            "role": role or field,
+        }
+    return {
+        "suggested": kit.get("subjects", []),
+        "subjects": prof.get("subjects") or [],
+        "seeded": False,
+        "role": role or field,
+    }
 
 
 @router.post("/api/prefs")
@@ -128,7 +141,7 @@ async def ai_key_save(request: Request):
     """Save a key for one provider, or the user's own OpenAI-compatible endpoint."""
     data = await request.json()
     try:
-        if data.get("provider") == "custom":   # the user's own OpenAI-compatible provider
+        if data.get("provider") == "custom":  # the user's own OpenAI-compatible provider
             return await allowance.save_custom(data)
         return allowance.save_key(str(data.get("provider", "")), str(data.get("key", "")))
     except ValueError as e:
@@ -155,8 +168,14 @@ async def ai_key_test(request: Request):
 async def export_my_data():
     """Everything this user saved, as one JSON file. Secrets (saved AI keys) and usage counters stay out."""
     docs = {k: v for k, v in docstore.export_user(users.user_id()).items() if k not in ("ai_keys", "ai_key", "usage")}
-    body = json.dumps({"exported_at": datetime.now().isoformat(timespec="seconds"), "documents": docs}, ensure_ascii=False, indent=2)
-    return Response(body, media_type="application/json", headers={"Content-Disposition": 'attachment; filename="vettly-export.json"'})
+    body = json.dumps(
+        {"exported_at": datetime.now().isoformat(timespec="seconds"), "documents": docs}, ensure_ascii=False, indent=2
+    )
+    return Response(
+        body,
+        media_type="application/json",
+        headers={"Content-Disposition": 'attachment; filename="vettly-export.json"'},
+    )
 
 
 @router.delete("/api/me")

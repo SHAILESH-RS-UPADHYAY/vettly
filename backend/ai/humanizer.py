@@ -43,7 +43,7 @@ class Humanizer:
         if not text:
             return text
         text = self._strip_meta_openers(self._remove_ai_patterns(text))
-        if self._language not in ("hi", "hinglish"):   # Hinglish doesn't contract the same way
+        if self._language not in ("hi", "hinglish"):  # Hinglish doesn't contract the same way
             text = self._ensure_contractions(text)
         return self._strip_meta_openers(text.replace("..", ".").strip())
 
@@ -70,7 +70,7 @@ class Humanizer:
         """Remove sentences that sound obviously AI-generated."""
         # Failsafe: strip <think> tags
         text = re.sub(r"<think>.*?</think>", "", text, flags=re.IGNORECASE | re.DOTALL)
-        
+
         for pattern in self.AI_PATTERNS:
             text = re.sub(pattern, "", text, flags=re.IGNORECASE)
         return text.strip()
@@ -78,8 +78,8 @@ class Humanizer:
     def _ensure_contractions(self, text: str) -> str:
         """Convert formal forms to contractions."""
         # Split by code blocks to avoid replacing inside them
-        parts = re.split(r'(```.*?```|`[^`]+`)', text, flags=re.DOTALL)
-        
+        parts = re.split(r"(```.*?```|`[^`]+`)", text, flags=re.DOTALL)
+
         contractions = {
             "do not": "don't",
             "does not": "doesn't",

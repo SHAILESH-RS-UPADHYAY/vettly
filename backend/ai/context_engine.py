@@ -14,9 +14,10 @@ logger = logging.getLogger("vettly.ai.context")
 
 
 # Optimized character budgets to keep total prompt processing under 500ms on Groq
-RESUME_BUDGET = 20000       # Complete resume + skills + experience
-CUSTOM_BUDGET = 35000       # Notes, job description, assignment and saved stories
-GITHUB_BUDGET = 12000       # Top 10 GitHub repos with concise overviews
+RESUME_BUDGET = 20000  # Complete resume + skills + experience
+CUSTOM_BUDGET = 35000  # Notes, job description, assignment and saved stories
+GITHUB_BUDGET = 12000  # Top 10 GitHub repos with concise overviews
+
 
 class ContextEngine:
     """
@@ -25,7 +26,7 @@ class ContextEngine:
     - GitHub profile and repo details
     - Custom context (additional stories, skills, prep notes)
     - Structured context (categorized projects, experience, skills, Q&A bank, stories)
-    
+
     Persists context to disk so it survives server restarts.
     """
 
@@ -61,7 +62,7 @@ class ContextEngine:
     def set_structured_context(self, data: dict) -> None:
         """
         Set structured context from the multi-tab dashboard.
-        
+
         Expected keys: projects, experience, skills, qa_bank, stories
         """
         self._structured = data
@@ -76,12 +77,14 @@ class ContextEngine:
         """
         Set the company assignment/assessment context.
         This gets HIGHEST PRIORITY in context injection.
-        
+
         Expected keys: company, title, details, key_points
         """
         self._assignment = data
         self._save()
-        logger.info(f"Assignment context updated — company: {data.get('company', 'N/A')}, title: {data.get('title', 'N/A')}")
+        logger.info(
+            f"Assignment context updated — company: {data.get('company', 'N/A')}, title: {data.get('title', 'N/A')}"
+        )
 
     def get_assignment(self) -> dict:
         """Get the saved assignment data."""
@@ -90,7 +93,7 @@ class ContextEngine:
     def get_full_context(self, context_mode: str = "all") -> str:
         """
         Get the complete context string for AI prompts.
-        
+
         PRIORITY ORDER (most important first):
         1. Resume — candidate's actual experience (highest priority)
         2. Custom/Structured context — user-provided prep data
@@ -148,7 +151,7 @@ class ContextEngine:
             ip = self._structured["interviewer_profile"]
             interviewer_text = f"Name: {ip.get('name', 'Unknown')}\n"
             interviewer_text += f"Role: {ip.get('role', 'Unknown')}\n"
-            interviewer_text += f"Philosophy: \"{ip.get('philosophy', '')}\"\n"
+            interviewer_text += f'Philosophy: "{ip.get("philosophy", "")}"\n'
             if ip.get("certifications"):
                 interviewer_text += f"Certifications: {', '.join(ip['certifications'])}\n"
             if ip.get("key_insights"):
@@ -165,13 +168,11 @@ class ContextEngine:
             custom=custom_truncated or "(No additional context)",
         )
 
-
     def get_resume_summary(self) -> Optional[str]:
         """Get a brief summary of the loaded resume."""
         if not self._resume:
             return None
         return self._resume.get("summary", "Resume loaded")
-
 
     def get_custom_contexts(self) -> list[dict]:
         """Get all custom context entries."""
@@ -217,7 +218,6 @@ class ContextEngine:
     def has_github(self) -> bool:
         return bool(self._github)
 
-
     def load_context(self) -> None:
         """Load this user's saved context."""
         data = docstore.load(self._user, "context", {})
@@ -229,13 +229,17 @@ class ContextEngine:
 
     def _save(self) -> None:
         """Persist this user's context."""
-        docstore.save(self._user, "context", {
-            "resume": self._resume,
-            "github": self._github,
-            "custom": self._custom,
-            "structured": self._structured,
-            "assignment": self._assignment,
-        })
+        docstore.save(
+            self._user,
+            "context",
+            {
+                "resume": self._resume,
+                "github": self._github,
+                "custom": self._custom,
+                "structured": self._structured,
+                "assignment": self._assignment,
+            },
+        )
 
     def _format_resume(self) -> str:
         """Format resume dict into a readable string for prompts."""
@@ -245,9 +249,7 @@ class ContextEngine:
         sections = []
 
         # Put raw_text first if structured sections are sparse
-        has_good_structure = any(
-            self._resume.get(k) for k in ["experience", "skills", "projects"]
-        )
+        has_good_structure = any(self._resume.get(k) for k in ["experience", "skills", "projects"])
 
         if has_good_structure:
             # Use structured format
@@ -377,15 +379,15 @@ class ContextEngine:
                 parts.append("=== PROJECTS ===")
                 for p in projects:
                     parts.append(f"Project: {p.get('name', 'Untitled')}")
-                    if p.get('role'):
+                    if p.get("role"):
                         parts.append(f"  Role: {p['role']}")
-                    if p.get('tech_stack'):
+                    if p.get("tech_stack"):
                         parts.append(f"  Tech: {p['tech_stack']}")
-                    if p.get('description'):
+                    if p.get("description"):
                         parts.append(f"  Description: {p['description']}")
-                    if p.get('challenges'):
+                    if p.get("challenges"):
                         parts.append(f"  Challenges: {p['challenges']}")
-                    if p.get('metrics'):
+                    if p.get("metrics"):
                         parts.append(f"  Metrics: {p['metrics']}")
                     parts.append("")
 
@@ -396,9 +398,9 @@ class ContextEngine:
                 parts.append("=== EXPERIENCE ===")
                 for e in experience:
                     parts.append(f"Company: {e.get('company', '')} | Role: {e.get('role', '')}")
-                    if e.get('duration'):
+                    if e.get("duration"):
                         parts.append(f"  Duration: {e['duration']}")
-                    if e.get('achievements'):
+                    if e.get("achievements"):
                         parts.append(f"  Key Achievements: {e['achievements']}")
                     parts.append("")
 
@@ -427,13 +429,13 @@ class ContextEngine:
                 parts.append("=== BEHAVIORAL STORIES (STAR) ===")
                 for s in stories:
                     parts.append(f"Story: {s.get('title', 'Untitled')}")
-                    if s.get('situation'):
+                    if s.get("situation"):
                         parts.append(f"  Situation: {s['situation']}")
-                    if s.get('task'):
+                    if s.get("task"):
                         parts.append(f"  Task: {s['task']}")
-                    if s.get('action'):
+                    if s.get("action"):
                         parts.append(f"  Action: {s['action']}")
-                    if s.get('result'):
+                    if s.get("result"):
                         parts.append(f"  Result: {s['result']}")
                     parts.append("")
 

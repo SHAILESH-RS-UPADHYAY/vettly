@@ -53,7 +53,7 @@ _jwks = None
 def authenticate(header: str) -> str:
     """Verify the request's Clerk session token and remember whose request this is."""
     if not auth_enabled():
-        if config.ON_VERCEL:   # a public deployment without sign-in would be one profile shared by everyone
+        if config.ON_VERCEL:  # a public deployment without sign-in would be one profile shared by everyone
             raise AuthError("Sign-in isn't set up on this deployment yet", 503)
         _user.set(LOCAL_USER)
         return LOCAL_USER
@@ -62,7 +62,8 @@ def authenticate(header: str) -> str:
     if not token:
         raise AuthError("Sign in to continue")
 
-    import jwt   # PyJWT, only needed once sign-in is configured
+    import jwt  # PyJWT, only needed once sign-in is configured
+
     global _jwks
     host = frontend_api()
     if _jwks is None:
@@ -70,8 +71,12 @@ def authenticate(header: str) -> str:
     try:
         key = _jwks.get_signing_key_from_jwt(token).key
         claims = jwt.decode(
-            token, key, algorithms=["RS256"], issuer=f"https://{host}",
-            options={"require": ["exp", "iat", "sub"]}, leeway=10,
+            token,
+            key,
+            algorithms=["RS256"],
+            issuer=f"https://{host}",
+            options={"require": ["exp", "iat", "sub"]},
+            leeway=10,
         )
     except jwt.PyJWTError:
         raise AuthError("Your session has ended. Sign in again")
@@ -103,7 +108,7 @@ class PerUser:
     def instance(self):
         """This request's own store (hold on to it past the request, e.g. in a streamed answer)."""
         cache = _stores.get()
-        if cache is None:   # outside a request (startup, scripts)
+        if cache is None:  # outside a request (startup, scripts)
             cache = {}
             _stores.set(cache)
         key = (id(self), user_id())

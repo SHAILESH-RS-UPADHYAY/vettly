@@ -31,7 +31,7 @@ async def upload_resume(file: UploadFile = File(...)):
     """Upload and parse a resume (PDF or DOCX)."""
     try:
         content = await file.read()
-        filename = Path(file.filename or "resume").name   # a bare name: "../" can never climb out of uploads/
+        filename = Path(file.filename or "resume").name  # a bare name: "../" can never climb out of uploads/
         if len(content) > 10 * 1024 * 1024:
             return JSONResponse(status_code=413, content={"error": "That file is over 10 MB"})
 
@@ -143,7 +143,11 @@ async def get_job_description():
         return {}
     head, _, description = jd.partition("Job Description:")
     fields = dict(line.split(": ", 1) for line in head.strip().splitlines() if ": " in line)
-    return {"title": fields.get("Job Title", "").strip(), "company": fields.get("Company", "").strip(), "description": description.strip()}
+    return {
+        "title": fields.get("Job Title", "").strip(),
+        "company": fields.get("Company", "").strip(),
+        "description": description.strip(),
+    }
 
 
 @router.post("/context/job-description")
@@ -191,6 +195,7 @@ async def add_interview_notes(
 
 # ─── Assignment / Assessment Context ──────────────────────────
 
+
 @router.post("/context/assignment")
 async def save_assignment(request: Request):
     """Save company assignment/assessment context (HIGHEST PRIORITY)."""
@@ -199,12 +204,14 @@ async def save_assignment(request: Request):
         if not data or not data.get("details", "").strip():
             return JSONResponse(status_code=400, content={"error": "Assignment details are required."})
 
-        context_engine.set_assignment({
-            "company": data.get("company", "").strip(),
-            "title": data.get("title", "").strip(),
-            "details": data.get("details", "").strip(),
-            "key_points": data.get("key_points", "").strip(),
-        })
+        context_engine.set_assignment(
+            {
+                "company": data.get("company", "").strip(),
+                "title": data.get("title", "").strip(),
+                "details": data.get("details", "").strip(),
+                "key_points": data.get("key_points", "").strip(),
+            }
+        )
 
         logger.info(f"Assignment saved: {data.get('title', 'Untitled')} @ {data.get('company', 'N/A')}")
         return {
@@ -222,6 +229,7 @@ async def get_assignment():
 
 
 # ─── About Me Endpoints ──────────────────────────────────────
+
 
 @router.get("/api/about-me")
 async def get_about_me():

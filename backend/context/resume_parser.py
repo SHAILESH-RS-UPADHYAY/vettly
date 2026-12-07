@@ -5,8 +5,8 @@ V2: Improved section detection for LaTeX-generated PDFs, added fallback
     raw_text extraction, and key facts extraction.
 """
 
-import re
 import logging
+import re
 from pathlib import Path
 
 logger = logging.getLogger("vettly.context.resume")
@@ -16,7 +16,7 @@ class ResumeParser:
     """
     Parses PDF and DOCX resume files into structured data
     that can be used as context for AI answer generation.
-    
+
     Extracts:
     - Full text content
     - Summary / objective
@@ -24,7 +24,7 @@ class ResumeParser:
     - Experience entries
     - Projects
     - Education
-    
+
     V2: Enhanced for LaTeX-generated PDFs where section headers may use
     non-standard formatting (ALL CAPS, colons, special chars).
     """
@@ -32,44 +32,86 @@ class ResumeParser:
     # Common resume section headers — expanded for LaTeX format variations
     SECTION_HEADERS = {
         "summary": [
-            "summary", "objective", "about", "profile", "about me",
-            "professional summary", "career objective", "personal profile",
+            "summary",
+            "objective",
+            "about",
+            "profile",
+            "about me",
+            "professional summary",
+            "career objective",
+            "personal profile",
         ],
         "experience": [
-            "experience", "work experience", "employment", "work history",
-            "professional experience", "relevant experience", "internship",
-            "internships", "work", "positions held",
+            "experience",
+            "work experience",
+            "employment",
+            "work history",
+            "professional experience",
+            "relevant experience",
+            "internship",
+            "internships",
+            "work",
+            "positions held",
         ],
         "skills": [
-            "skills", "technical skills", "technologies", "tech stack",
-            "competencies", "tools", "core competencies", "areas of expertise",
-            "programming languages", "frameworks", "tools & technologies",
-            "tools and technologies", "technical proficiency",
+            "skills",
+            "technical skills",
+            "technologies",
+            "tech stack",
+            "competencies",
+            "tools",
+            "core competencies",
+            "areas of expertise",
+            "programming languages",
+            "frameworks",
+            "tools & technologies",
+            "tools and technologies",
+            "technical proficiency",
         ],
         "projects": [
-            "projects", "personal projects", "key projects", "notable projects",
-            "portfolio", "selected projects", "academic projects",
-            "side projects", "open source",
+            "projects",
+            "personal projects",
+            "key projects",
+            "notable projects",
+            "portfolio",
+            "selected projects",
+            "academic projects",
+            "side projects",
+            "open source",
         ],
         "education": [
-            "education", "academic", "qualifications", "certifications",
-            "educational background", "academic background", "degrees",
-            "certification", "courses", "coursework",
+            "education",
+            "academic",
+            "qualifications",
+            "certifications",
+            "educational background",
+            "academic background",
+            "degrees",
+            "certification",
+            "courses",
+            "coursework",
         ],
         "achievements": [
-            "achievements", "awards", "honors", "accomplishments",
-            "recognition", "publications", "extracurricular",
-            "activities", "volunteer", "leadership",
+            "achievements",
+            "awards",
+            "honors",
+            "accomplishments",
+            "recognition",
+            "publications",
+            "extracurricular",
+            "activities",
+            "volunteer",
+            "leadership",
         ],
     }
 
     def parse(self, file_path: Path) -> dict:
         """
         Parse a resume file and return structured data.
-        
+
         Args:
             file_path: Path to the PDF or DOCX file.
-            
+
         Returns:
             Dict with sections: summary, skills, experience, projects, education, raw_text
         """
@@ -95,7 +137,7 @@ class ResumeParser:
         # Log what we found
         found_sections = [k for k, v in sections.items() if v and k != "raw_text"]
         logger.info(f"Resume parsed: {len(raw_text)} chars, sections found: {found_sections}")
-        
+
         # If we didn't find good structure, log a warning
         critical_sections = ["experience", "skills", "projects"]
         found_critical = [s for s in critical_sections if sections.get(s)]
@@ -172,7 +214,7 @@ class ResumeParser:
         """
         Extract structured sections from resume text.
         Uses heuristic matching of common section headers.
-        Enhanced for LaTeX PDFs where headers may be ALL CAPS, 
+        Enhanced for LaTeX PDFs where headers may be ALL CAPS,
         followed by horizontal rules, or use special formatting.
         """
         sections = {}
@@ -228,7 +270,7 @@ class ResumeParser:
 
         # Remove common formatting artifacts (LaTeX horizontal rules, bullets, etc.)
         clean = re.sub(r"[─═▪•►■□●○━─\-_=]{2,}", "", clean).strip()
-        
+
         # Skip empty or very long lines (headers are usually short)
         if not clean or len(clean.split()) > 5:
             return ""
@@ -256,4 +298,3 @@ class ResumeParser:
         skills = [s for s in skills if s and len(s) > 1]
 
         return skills
-

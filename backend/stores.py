@@ -27,7 +27,6 @@ class HistoryStore:
     def save(self) -> None:
         docstore.save(self._user, "history", self._sessions)
 
-
     def upsert_session(self, session: dict) -> dict:
         """Add or update an existing interview session by ID or content deduplication."""
         session_id = session.get("id")
@@ -51,6 +50,7 @@ class HistoryStore:
         # 2. Content-based deduplication:
         # If an existing recent session contains identical questions/answers, update it rather than creating a duplicate
         if entries:
+
             def _entry_key(e):
                 q = (e.get("question") or "").strip().lower()
                 a = (e.get("answer") or "").strip()[:80]
@@ -106,6 +106,8 @@ class HistoryStore:
     @property
     def count(self) -> int:
         return len(self._sessions)
+
+
 """
 About Me Store — Personal intro and facts storage.
 Stores "tell me about yourself" answer and custom facts for the AI.
@@ -162,7 +164,9 @@ class AboutMeStore:
 
         return "\n\n".join(parts)
 
+
 # ─── Chat History Store ──────────────────────────────────────
+
 
 class ChatHistoryStore:
     """
@@ -179,13 +183,22 @@ class ChatHistoryStore:
     @staticmethod
     def _now() -> str:
         from datetime import datetime, timezone
+
         return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
     def _blank(self, messages: Optional[list] = None) -> dict:
         import time
+
         now = self._now()
-        return {"id": f"ch_{int(time.time() * 1000)}", "title": "", "created": now, "updated": now,
-                "archived": False, "elapsed_ms": 0, "messages": list(messages or [])}
+        return {
+            "id": f"ch_{int(time.time() * 1000)}",
+            "title": "",
+            "created": now,
+            "updated": now,
+            "archived": False,
+            "elapsed_ms": 0,
+            "messages": list(messages or []),
+        }
 
     def load(self) -> None:
         doc = docstore.load(self._user, "chapters", None)
@@ -195,7 +208,7 @@ class ChatHistoryStore:
             first = self._blank(old if isinstance(old, list) else [])
             doc = {"open": first["id"], "items": [first]}
         self._doc = doc
-        if fresh:   # saved at once: every request builds its own store, and they must all see this same first chapter
+        if fresh:  # saved at once: every request builds its own store, and they must all see this same first chapter
             self.save()
         if not self._find(doc.get("open")):
             self._doc["open"] = self._doc["items"][0]["id"] if self._doc["items"] else self._new()["id"]
@@ -208,7 +221,7 @@ class ChatHistoryStore:
 
     def _new(self, messages: Optional[list] = None) -> dict:
         ch = self._blank(messages)
-        while self._find(ch["id"]):   # two chapters in one millisecond
+        while self._find(ch["id"]):  # two chapters in one millisecond
             ch["id"] += "x"
         self._doc["items"].append(ch)
         self._doc["open"] = ch["id"]
@@ -221,9 +234,17 @@ class ChatHistoryStore:
     def meta(ch: dict, number: int) -> dict:
         msgs = ch.get("messages", [])
         first_q = next((m.get("content", "") for m in msgs if m.get("role") == "user"), "")
-        return {"id": ch["id"], "number": number, "title": ch.get("title") or "", "auto_title": " ".join(first_q.split()[:7]),
-                "created": ch.get("created"), "updated": ch.get("updated"), "archived": bool(ch.get("archived")),
-                "elapsed_ms": int(ch.get("elapsed_ms") or 0), "count": len(msgs)}
+        return {
+            "id": ch["id"],
+            "number": number,
+            "title": ch.get("title") or "",
+            "auto_title": " ".join(first_q.split()[:7]),
+            "created": ch.get("created"),
+            "updated": ch.get("updated"),
+            "archived": bool(ch.get("archived")),
+            "elapsed_ms": int(ch.get("elapsed_ms") or 0),
+            "count": len(msgs),
+        }
 
     # ── the open chapter (what the chat routes use) ──
     def get_history(self) -> list[dict]:
@@ -237,7 +258,6 @@ class ChatHistoryStore:
         ch["updated"] = msg["ts"]
         self.save()
 
-
     def clear(self) -> None:
         self._open()["messages"] = []
         self.save()
@@ -245,7 +265,7 @@ class ChatHistoryStore:
 
     # ── chapters ──
     def chapters(self) -> dict:
-        order = {c["id"]: i + 1 for i, c in enumerate(self._doc["items"])}   # numbered in the order they were begun
+        order = {c["id"]: i + 1 for i, c in enumerate(self._doc["items"])}  # numbered in the order they were begun
         items = sorted(self._doc["items"], key=lambda c: c.get("updated") or "", reverse=True)
         return {"open": self._doc["open"], "chapters": [self.meta(c, order[c["id"]]) for c in items]}
 
@@ -269,7 +289,7 @@ class ChatHistoryStore:
         ch = self._find(cid)
         if not ch:
             return None
-        if self._doc["open"] != cid:   # already open: nothing to write
+        if self._doc["open"] != cid:  # already open: nothing to write
             self._doc["open"] = cid
             self.save()
         return self.full(cid)
@@ -283,7 +303,9 @@ class ChatHistoryStore:
         if isinstance(data.get("archived"), bool):
             ch["archived"] = data["archived"]
         if isinstance(data.get("elapsed_ms"), (int, float)) and data["elapsed_ms"] >= 0:
-            ch["elapsed_ms"] = max(int(ch.get("elapsed_ms") or 0), min(int(data["elapsed_ms"]), 1000 * 60 * 60 * 24 * 30))
+            ch["elapsed_ms"] = max(
+                int(ch.get("elapsed_ms") or 0), min(int(data["elapsed_ms"]), 1000 * 60 * 60 * 24 * 30)
+            )
         self.save()
         return self.meta(ch, self._doc["items"].index(ch) + 1)
 
@@ -293,7 +315,11 @@ class ChatHistoryStore:
             return None
         self._doc["items"].remove(ch)
         if self._doc["open"] == cid:
-            live = sorted((c for c in self._doc["items"] if not c.get("archived")), key=lambda c: c.get("updated") or "", reverse=True)
+            live = sorted(
+                (c for c in self._doc["items"] if not c.get("archived")),
+                key=lambda c: c.get("updated") or "",
+                reverse=True,
+            )
             if live:
                 self._doc["open"] = live[0]["id"]
             else:
@@ -309,7 +335,10 @@ class ChatHistoryStore:
         ch["archived"] = False
         # back in its own place, by the day it was begun, so the chapters keep their order (and their numerals)
         when = ch.get("created") or ""
-        at = next((i for i, c in enumerate(self._doc["items"]) if when and (c.get("created") or "") > when), len(self._doc["items"]))
+        at = next(
+            (i for i, c in enumerate(self._doc["items"]) if when and (c.get("created") or "") > when),
+            len(self._doc["items"]),
+        )
         self._doc["items"].insert(at, ch)
         self._doc["open"] = ch["id"]
         self.save()
@@ -317,8 +346,11 @@ class ChatHistoryStore:
 
     def stats(self) -> dict:
         items = self._doc["items"]
-        return {"chapters": len(items), "messages": sum(len([m for m in c["messages"] if m.get("role") == "user"]) for c in items),
-                "elapsed_ms": sum(int(c.get("elapsed_ms") or 0) for c in items)}
+        return {
+            "chapters": len(items),
+            "messages": sum(len([m for m in c["messages"] if m.get("role") == "user"]) for c in items),
+            "elapsed_ms": sum(int(c.get("elapsed_ms") or 0) for c in items),
+        }
 
 
 class RecycleBinStore:
@@ -346,10 +378,11 @@ class RecycleBinStore:
 
     def trash_session(self, session_data: dict) -> dict:
         from datetime import datetime
+
         item = {
             "id": str(session_data.get("id", int(datetime.now().timestamp() * 1000))),
             "deleted_at": datetime.now().isoformat(),
-            "data": session_data
+            "data": session_data,
         }
         self._data["sessions"] = [s for s in self._data["sessions"] if str(s.get("id")) != item["id"]]
         self._data["sessions"].insert(0, item)
@@ -358,13 +391,14 @@ class RecycleBinStore:
 
     def trash_chats(self, chat_messages: list[dict]) -> dict:
         from datetime import datetime
+
         if not chat_messages:
             return {"count": 0}
         item = {
             "id": f"chat_batch_{int(datetime.now().timestamp() * 1000)}",
             "deleted_at": datetime.now().isoformat(),
             "messages": chat_messages,
-            "count": len(chat_messages)
+            "count": len(chat_messages),
         }
         self._data["chats"].insert(0, item)
         self.save()
@@ -372,8 +406,15 @@ class RecycleBinStore:
 
     def trash_chapter(self, chapter: dict) -> dict:
         from datetime import datetime
-        item = {"id": chapter["id"], "deleted_at": datetime.now().isoformat(), "chapter": chapter,
-                "title": chapter.get("title") or "", "messages": chapter.get("messages", []), "count": len(chapter.get("messages", []))}
+
+        item = {
+            "id": chapter["id"],
+            "deleted_at": datetime.now().isoformat(),
+            "chapter": chapter,
+            "title": chapter.get("title") or "",
+            "messages": chapter.get("messages", []),
+            "count": len(chapter.get("messages", [])),
+        }
         self._data["chats"] = [c for c in self._data["chats"] if str(c.get("id")) != item["id"]]
         self._data["chats"].insert(0, item)
         self.save()
@@ -397,7 +438,6 @@ class RecycleBinStore:
             self._data["sessions"] = [s for s in self._data["sessions"] if str(s.get("id")) != str(session_id)]
             self.save()
         return target
-
 
     def delete_item(self, item_type: str, item_id: str) -> bool:
         if item_type == "session":
@@ -429,7 +469,7 @@ class ProfileStore:
     def get(self) -> dict:
         return self._data
 
-    TABS = ("attic",)   # optional tabs a user may hide
+    TABS = ("attic",)  # optional tabs a user may hide
 
     def set_prefs(self, data: dict) -> dict:
         """Small per-account preferences (which optional tabs are hidden); unknown keys are ignored."""
@@ -454,7 +494,7 @@ class ProfileStore:
         return self._data["subjects"]
 
     MAX_ROLES = 4
-    ROLE_SEP = " · "   # role names can hold commas ("Staff nurse, ICU"), so several are joined with a middle dot
+    ROLE_SEP = " · "  # role names can hold commas ("Staff nurse, ICU"), so several are joined with a middle dot
 
     def update(self, data: dict) -> dict:
         for key in self.FIELDS:

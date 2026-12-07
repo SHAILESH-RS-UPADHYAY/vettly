@@ -16,16 +16,17 @@ os.environ["CLERK_PUBLISHABLE_KEY"] = "pk_test_" + base64.b64encode(b"test.clerk
 os.environ.pop("VERCEL", None)
 os.environ["FREE_DAILY_AI"] = "50"
 
+import sys  # noqa: E402
+from pathlib import Path  # noqa: E402
+
 import jwt  # noqa: E402
 from cryptography.hazmat.primitives.asymmetric import rsa  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-import sys  # noqa: E402
-from pathlib import Path  # noqa: E402
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # the backend modules sit one folder up
-import users  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the backend modules sit one folder up
 import main  # noqa: E402
 import state  # noqa: E402
+import users  # noqa: E402
 from ai import utils as ai_utils  # noqa: E402
 
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -41,13 +42,24 @@ users._jwks = _Jwks()
 
 def auth(sub):
     now = int(time.time())
-    tok = jwt.encode({"sub": sub, "iss": "https://test.clerk.accounts.dev", "iat": now, "exp": now + 600}, KEY, algorithm="RS256")
+    tok = jwt.encode(
+        {"sub": sub, "iss": "https://test.clerk.accounts.dev", "iat": now, "exp": now + 600}, KEY, algorithm="RS256"
+    )
     return {"authorization": f"Bearer {tok}"}
 
 
 calls = {"n": 0}
-LESSON = {"title": "Shift handover drills", "hook": "h", "body": "b", "analogy": "a", "q": "q?", "a": "a.", "follow": ["f1", "f2"],
-          "keys": ["handover"], "diagram": {"type": "flow", "nodes": ["One", "Two", "Three"]}}
+LESSON = {
+    "title": "Shift handover drills",
+    "hook": "h",
+    "body": "b",
+    "analogy": "a",
+    "q": "q?",
+    "a": "a.",
+    "follow": ["f1", "f2"],
+    "keys": ["handover"],
+    "diagram": {"type": "flow", "nodes": ["One", "Two", "Three"]},
+}
 
 
 async def fake_ai(*a, **k):
@@ -60,14 +72,23 @@ seen = {}
 
 async def fake_question(**k):
     seen["context"] = k["context"]
-    return {"question": "How do you prioritise patients at the start of a shift?", "answer": "draft", "category": k["category"], "keywords": []}
+    return {
+        "question": "How do you prioritise patients at the start of a shift?",
+        "answer": "draft",
+        "category": k["category"],
+        "keywords": [],
+    }
 
 
 async def fake_validated(**k):
     return {"answer": "I check the handover notes, see the sickest first, then plan the round."}
 
 
-saved = (ai_utils.generate_multi_provider_completion, state.qa_generator.generate_single_question, state.answer_validator.generate_validated_answer)
+saved = (
+    ai_utils.generate_multi_provider_completion,
+    state.qa_generator.generate_single_question,
+    state.answer_validator.generate_validated_answer,
+)
 ai_utils.generate_multi_provider_completion = fake_ai
 state.qa_generator.generate_single_question = fake_question
 state.answer_validator.generate_validated_answer = fake_validated
@@ -79,10 +100,16 @@ r = client.post("/prepare/single", json={"category": "CLINICAL_SKILLS"}, headers
 assert r.status_code == 400 and "field and role" in r.json()["error"], r.text
 
 # 2. a nurse with only her onboarding answers can practise, and the AI sees her profile
-client.post("/api/profile", json={"name": "Asha Rao", "field": "Healthcare", "role": "Staff nurse, ICU", "level": "Student or fresher"}, headers=N)
+client.post(
+    "/api/profile",
+    json={"name": "Asha Rao", "field": "Healthcare", "role": "Staff nurse, ICU", "level": "Student or fresher"},
+    headers=N,
+)
 r = client.post("/prepare/single", json={"category": "CLINICAL_SKILLS"}, headers=N)
 assert r.status_code == 200, r.text
-assert "CANDIDATE PROFILE" in seen["context"] and "Staff nurse, ICU" in seen["context"] and "No resume" in seen["context"], seen["context"][:300]
+assert (
+    "CANDIDATE PROFILE" in seen["context"] and "Staff nurse, ICU" in seen["context"] and "No resume" in seen["context"]
+), seen["context"][:300]
 
 # 3. opening Brain Bento peeks: nothing written, nothing spent
 before = calls["n"]
@@ -94,10 +121,16 @@ r = client.get("/api/bento/field", headers=N).json()
 assert len(r["lessons"]) == 6 and all(l["track"] == "fresh" for l in r["lessons"]), r
 n = calls["n"]
 again = client.get("/api/bento/field?peek=1", headers=N).json()
-assert [l["id"] for l in again["lessons"]] == [l["id"] for l in r["lessons"]] and calls["n"] == n, "the cached six were not reused"
+assert [l["id"] for l in again["lessons"]] == [l["id"] for l in r["lessons"]] and calls["n"] == n, (
+    "the cached six were not reused"
+)
 
 # 5. tech fields can ask for fresh ones too; someone with no profile gets none
-client.post("/api/profile", json={"name": "Dev", "field": "Technology", "role": "Backend engineer", "level": "Early career"}, headers=T)
+client.post(
+    "/api/profile",
+    json={"name": "Dev", "field": "Technology", "role": "Backend engineer", "level": "Early career"},
+    headers=T,
+)
 assert len(client.get("/api/bento/field", headers=T).json()["lessons"]) == 6
 assert client.get("/api/bento/field", headers=E).json()["lessons"] is None
 
@@ -105,15 +138,40 @@ assert client.get("/api/bento/field", headers=E).json()["lessons"] is None
 assert client.get("/api/bento/field?peek=1", headers=E).json()["lessons"] is None
 
 # 7. several target roles: kept as a clean list (no blanks, no repeats, at most four), joined for every prompt
-r = client.post("/api/profile", json={"name": "Asha Rao", "field": "Healthcare", "level": "Early career", "role": "ignored",
-                                        "roles": ["Staff nurse, ICU", "  Pharmacist ", "pharmacist", "", 7, "Medical officer", "Clinical research associate", "Fifth role"]}, headers=N).json()
+r = client.post(
+    "/api/profile",
+    json={
+        "name": "Asha Rao",
+        "field": "Healthcare",
+        "level": "Early career",
+        "role": "ignored",
+        "roles": [
+            "Staff nurse, ICU",
+            "  Pharmacist ",
+            "pharmacist",
+            "",
+            7,
+            "Medical officer",
+            "Clinical research associate",
+            "Fifth role",
+        ],
+    },
+    headers=N,
+).json()
 assert r["roles"] == ["Staff nurse, ICU", "Pharmacist", "Medical officer", "Clinical research associate"], r["roles"]
 assert r["role"] == "Staff nurse, ICU · Pharmacist · Medical officer · Clinical research associate", r["role"]
 client.post("/prepare/single", json={"category": "CLINICAL_SKILLS"}, headers=N)
-assert "Target roles (prepare for any of these): Staff nurse, ICU; Pharmacist; Medical officer; Clinical research associate" in seen["context"], seen["context"][:400]
+assert (
+    "Target roles (prepare for any of these): Staff nurse, ICU; Pharmacist; Medical officer; Clinical research associate"
+    in seen["context"]
+), seen["context"][:400]
 # an older client that sends one role still gets a one-item list
 r = client.post("/api/profile", json={"role": "Staff nurse, ward"}, headers=N).json()
 assert r["roles"] == ["Staff nurse, ward"] and r["role"] == "Staff nurse, ward", r
 
-ai_utils.generate_multi_provider_completion, state.qa_generator.generate_single_question, state.answer_validator.generate_validated_answer = saved
+(
+    ai_utils.generate_multi_provider_completion,
+    state.qa_generator.generate_single_question,
+    state.answer_validator.generate_validated_answer,
+) = saved
 print("fields check passed")

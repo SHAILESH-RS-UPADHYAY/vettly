@@ -16,16 +16,17 @@ os.environ["CLERK_PUBLISHABLE_KEY"] = "pk_test_" + base64.b64encode(b"test.clerk
 os.environ.pop("VERCEL", None)
 os.environ["KEY_ENCRYPTION_SECRET"] = "test-secret"
 
+import sys  # noqa: E402
+from pathlib import Path  # noqa: E402
+
 import jwt  # noqa: E402
 from cryptography.hazmat.primitives.asymmetric import rsa  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-import sys  # noqa: E402
-from pathlib import Path  # noqa: E402
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # the backend modules sit one folder up
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the backend modules sit one folder up
 import allowance  # noqa: E402
-import users  # noqa: E402
 import main  # noqa: E402
+import users  # noqa: E402
 from ai import utils as ai_utils  # noqa: E402
 
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -41,7 +42,9 @@ users._jwks = _Jwks()
 
 def auth(sub):
     now = int(time.time())
-    tok = jwt.encode({"sub": sub, "iss": "https://test.clerk.accounts.dev", "iat": now, "exp": now + 600}, KEY, algorithm="RS256")
+    tok = jwt.encode(
+        {"sub": sub, "iss": "https://test.clerk.accounts.dev", "iat": now, "exp": now + 600}, KEY, algorithm="RS256"
+    )
     return {"authorization": f"Bearer {tok}"}
 
 

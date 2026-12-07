@@ -20,7 +20,12 @@ import users
 
 FREE_DAILY_AI = int(os.getenv("FREE_DAILY_AI", "25"))
 GLOBAL_DAILY_AI = int(os.getenv("GLOBAL_DAILY_AI", "2000"))
-PROVIDERS = {"anthropic": "ANTHROPIC_API_KEY", "gemini": "GEMINI_API_KEY", "openai": "OPENAI_API_KEY", "groq": "GROQ_API_KEY"}
+PROVIDERS = {
+    "anthropic": "ANTHROPIC_API_KEY",
+    "gemini": "GEMINI_API_KEY",
+    "openai": "OPENAI_API_KEY",
+    "groq": "GROQ_API_KEY",
+}
 AI_PATHS = ("/api/chat", "/api/mentor", "/prepare/single", "/prepare/refine", "/prepare/mcq", "/api/prep/")
 NOT_AI = ("/api/chat/history", "/api/chat/sync", "/prepare/mcq/answer")
 
@@ -44,6 +49,7 @@ def _fernet():
     if not secret:
         return None
     from cryptography.fernet import Fernet
+
     return Fernet(base64.urlsafe_b64encode(hashlib.sha256(secret.encode()).digest()))
 
 
@@ -56,7 +62,7 @@ def _count(user: str) -> int:
     return doc.get("n", 0) if doc.get("day") == _today() else 0
 
 
-ORDER = ("gemini", "groq", "anthropic", "openai")   # the router's order: free tiers first
+ORDER = ("gemini", "groq", "anthropic", "openai")  # the router's order: free tiers first
 
 
 def _doc(uid: str) -> dict:
@@ -64,7 +70,11 @@ def _doc(uid: str) -> dict:
     doc = docstore.load(uid, "ai_keys", None)
     if doc is None:
         old = docstore.load(uid, "ai_key", {})
-        doc = {old["provider"]: {"key": old["key"], "last4": ""}} if old.get("key") and old.get("provider") in PROVIDERS else {}
+        doc = (
+            {old["provider"]: {"key": old["key"], "last4": ""}}
+            if old.get("key") and old.get("provider") in PROVIDERS
+            else {}
+        )
     return {p: v for p, v in doc.items() if (p in PROVIDERS or p == "custom") and isinstance(v, dict) and v.get("key")}
 
 
@@ -80,11 +90,24 @@ def status() -> dict:
     used = _count(uid)
     keys = {p: {"saved": p in saved, "last4": saved.get(p, {}).get("last4", "")} for p in ORDER}
     c = doc.get("custom")
-    keys["custom"] = {"saved": bool(c), "last4": (c or {}).get("last4", ""), "base_url": (c or {}).get("base_url", ""),
-                      "model": (c or {}).get("model", ""), "label": (c or {}).get("label", ""), "first": bool((c or {}).get("first"))}
+    keys["custom"] = {
+        "saved": bool(c),
+        "last4": (c or {}).get("last4", ""),
+        "base_url": (c or {}).get("base_url", ""),
+        "model": (c or {}).get("model", ""),
+        "label": (c or {}).get("label", ""),
+        "first": bool((c or {}).get("first")),
+    }
     first = next((p for p in ORDER if p in saved), None)
-    return {"keys": keys, "order": list(ORDER), "provider": first, "has_key": bool(saved) or bool(c),
-            "own_keys_enabled": _fernet() is not None, "free_limit": FREE_DAILY_AI, "free_left": max(0, FREE_DAILY_AI - used)}
+    return {
+        "keys": keys,
+        "order": list(ORDER),
+        "provider": first,
+        "has_key": bool(saved) or bool(c),
+        "own_keys_enabled": _fernet() is not None,
+        "free_limit": FREE_DAILY_AI,
+        "free_left": max(0, FREE_DAILY_AI - used),
+    }
 
 
 def _clean(provider: str, key: str) -> str:
@@ -116,7 +139,7 @@ def remove_key(provider: str = "") -> dict:
     else:
         doc = {}
     docstore.save(uid, "ai_keys", doc)
-    docstore.save(uid, "ai_key", {})   # the old single-key doc never comes back
+    docstore.save(uid, "ai_key", {})  # the old single-key doc never comes back
     return status()
 
 
@@ -130,7 +153,7 @@ def decrypted_keys(uid: str) -> dict:
         try:
             out[PROVIDERS[p]] = f.decrypt(v["key"].encode()).decode()
         except Exception:
-            pass   # unreadable (secret rotated): treat as not saved
+            pass  # unreadable (secret rotated): treat as not saved
     return out
 
 
@@ -142,15 +165,19 @@ def begin_ai_call():
         return None
     uid = users.user_id()
     mine, custom = decrypted_keys(uid), decrypted_custom(uid)
-    if mine or custom:   # their own keys only (never the server's): Gemini, Groq, Claude, OpenAI, and their own provider
+    if mine or custom:  # their own keys only (never the server's): Gemini, Groq, Claude, OpenAI, and their own provider
         own_keys.set({name: mine.get(name, "") for name in PROVIDERS.values()})
         own_custom.set(custom)
         return None
     used, total = _count(uid), _count("_global")
     if used >= FREE_DAILY_AI:
-        raise LimitReached(f"You've used today's {FREE_DAILY_AI} free AI answers. Add a free Gemini or Groq key in Settings → Key Ring to keep going, or come back tomorrow.")
+        raise LimitReached(
+            f"You've used today's {FREE_DAILY_AI} free AI answers. Add a free Gemini or Groq key in Settings → Key Ring to keep going, or come back tomorrow."
+        )
     if total >= GLOBAL_DAILY_AI:
-        raise LimitReached("Vettly has reached today's free AI limit for everyone. Add a free Gemini or Groq key in Settings → Key Ring to keep going.")
+        raise LimitReached(
+            "Vettly has reached today's free AI limit for everyone. Add a free Gemini or Groq key in Settings → Key Ring to keep going."
+        )
     # ponytail: read-then-write counters can undercount under heavy concurrency; fine as a cost guard
     docstore.save(uid, "usage", {"day": _today(), "n": used + 1})
     docstore.save("_global", "usage", {"day": _today(), "n": total + 1})
@@ -161,7 +188,10 @@ def begin_ai_call():
 _CHECKS = {
     "gemini": ("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", lambda k: {"x-goog-api-key": k}),
     "groq": ("https://api.groq.com/openai/v1/models", lambda k: {"Authorization": f"Bearer {k}"}),
-    "anthropic": ("https://api.anthropic.com/v1/models?limit=1", lambda k: {"x-api-key": k, "anthropic-version": "2023-06-01"}),
+    "anthropic": (
+        "https://api.anthropic.com/v1/models?limit=1",
+        lambda k: {"x-api-key": k, "anthropic-version": "2023-06-01"},
+    ),
     "openai": ("https://api.openai.com/v1/models", lambda k: {"Authorization": f"Bearer {k}"}),
 }
 
@@ -169,6 +199,7 @@ _CHECKS = {
 async def test_key(provider: str, key: str = "") -> dict:
     """Is this key (or the saved one) accepted by its provider? Returns {"ok": bool, "message": str}."""
     import httpx
+
     if provider == "custom":
         return await test_custom()
     if provider not in _CHECKS:
@@ -186,7 +217,10 @@ async def test_key(provider: str, key: str = "") -> dict:
         return {"ok": True, "message": "Key works"}
     # Google answers a wrong key with 400 API_KEY_INVALID, the others with 401/403
     if r.status_code in (401, 403) or (provider == "gemini" and r.status_code == 400 and "API_KEY" in r.text):
-        return {"ok": False, "message": "The provider rejected this key. Copy it again from their site, or create a new one."}
+        return {
+            "ok": False,
+            "message": "The provider rejected this key. Copy it again from their site, or create a new one.",
+        }
     if r.status_code == 429:
         return {"ok": True, "message": "Key works, but it's rate-limited right now"}
     return {"ok": False, "message": f"The provider answered {r.status_code}. Try again in a moment."}
@@ -207,7 +241,14 @@ _MODEL = re.compile(r"[A-Za-z0-9._:/@+\-]{1,120}")
 def _clean_url(url: str) -> str:
     url = (url or "").strip().rstrip("/")
     parts = urlsplit(url)
-    if parts.scheme != "https" or not parts.hostname or parts.username or parts.password or parts.query or parts.fragment:
+    if (
+        parts.scheme != "https"
+        or not parts.hostname
+        or parts.username
+        or parts.password
+        or parts.query
+        or parts.fragment
+    ):
         raise ValueError("Use the provider's https base URL, like https://openrouter.ai/api/v1")
     if len(url) > 200 or not re.fullmatch(r"[A-Za-z0-9.-]+", parts.hostname) or any(c.isspace() for c in url):
         raise ValueError("That base URL doesn't look right. Copy it from the provider's docs")
@@ -224,6 +265,7 @@ def _clean_url(url: str) -> str:
 async def public_host(url: str) -> bool:
     """Does every address this URL's host resolves to belong to the public internet?"""
     import asyncio
+
     host = urlsplit(url).hostname or ""
     try:
         infos = await asyncio.get_running_loop().getaddrinfo(host, 443, type=socket.SOCK_STREAM)
@@ -245,7 +287,7 @@ async def save_custom(data: dict) -> dict:
     uid = users.user_id()
     doc = _doc(uid)
     old = doc.get("custom") or {}
-    if not key and old.get("key"):   # changing the URL, model or order keeps the saved key
+    if not key and old.get("key"):  # changing the URL, model or order keeps the saved key
         enc, last4 = old["key"], old.get("last4", "")
     else:
         if not (8 <= len(key) <= 400) or any(c.isspace() for c in key):
@@ -254,7 +296,14 @@ async def save_custom(data: dict) -> dict:
     if not await public_host(url):
         raise ValueError("Vettly couldn't find that provider on the public internet. Check the base URL")
     label = re.sub(r"[^A-Za-z0-9 .&()-]", "", str(data.get("label", "") or ""))[:40].strip() or urlsplit(url).hostname
-    doc["custom"] = {"key": enc, "last4": last4, "base_url": url, "model": model, "label": label, "first": bool(data.get("first", True))}
+    doc["custom"] = {
+        "key": enc,
+        "last4": last4,
+        "base_url": url,
+        "model": model,
+        "label": label,
+        "first": bool(data.get("first", True)),
+    }
     docstore.save(uid, "ai_keys", doc)
     return status()
 
@@ -266,8 +315,13 @@ def decrypted_custom(uid: str):
     if f is None or not c:
         return None
     try:
-        return {"key": f.decrypt(c["key"].encode()).decode(), "base_url": c["base_url"], "model": c["model"],
-                "label": c.get("label") or "Your provider", "first": bool(c.get("first"))}
+        return {
+            "key": f.decrypt(c["key"].encode()).decode(),
+            "base_url": c["base_url"],
+            "model": c["model"],
+            "label": c.get("label") or "Your provider",
+            "first": bool(c.get("first")),
+        }
     except Exception:
         return None
 
@@ -275,6 +329,7 @@ def decrypted_custom(uid: str):
 async def test_custom() -> dict:
     """A one-token request to the user's own provider: the only check every OpenAI-compatible API answers the same way."""
     import httpx
+
     c = decrypted_custom(users.user_id())
     if not c:
         raise ValueError("Save your provider first")
@@ -282,8 +337,11 @@ async def test_custom() -> dict:
         return {"ok": False, "message": "That base URL doesn't reach a public server."}
     try:
         async with httpx.AsyncClient(timeout=20.0, follow_redirects=False) as client:
-            r = await client.post(f"{c['base_url']}/chat/completions", headers={"Authorization": f"Bearer {c['key']}", "X-Title": "Vettly"},
-                                  json={"model": c["model"], "messages": [{"role": "user", "content": "Say OK"}], "max_tokens": 1})
+            r = await client.post(
+                f"{c['base_url']}/chat/completions",
+                headers={"Authorization": f"Bearer {c['key']}", "X-Title": "Vettly"},
+                json={"model": c["model"], "messages": [{"role": "user", "content": "Say OK"}], "max_tokens": 1},
+            )
     except httpx.HTTPError:
         return {"ok": False, "message": "Couldn't reach the provider just now. Check the base URL, or try again."}
     if r.status_code == 200:

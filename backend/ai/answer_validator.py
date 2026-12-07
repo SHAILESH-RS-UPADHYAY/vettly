@@ -9,17 +9,17 @@ import logging
 from typing import Optional
 
 import config
+from ai.humanizer import Humanizer
 from ai.prompts import (
+    ANSWER_REWRITER_PROMPT,
     ANSWER_SYSTEM_PROMPT,
-    ANSWER_USER_TEMPLATE,
     ANSWER_SYSTEM_PROMPT_HINGLISH,
+    ANSWER_USER_TEMPLATE,
     ANSWER_USER_TEMPLATE_HINGLISH,
     ANSWER_VALIDATOR_PROMPT,
     ANSWER_VALIDATOR_USER_TEMPLATE,
-    ANSWER_REWRITER_PROMPT,
     format_history,
 )
-from ai.humanizer import Humanizer
 
 logger = logging.getLogger("vettly.ai.validator")
 
@@ -109,14 +109,18 @@ class AnswerValidator:
             score = result.get("overall_score", 0)
             passes = result.get("passes", False)
 
-            logger.info(
-                f"  Iteration {iteration}/{max_iters}: "
-                f"score={score:.1f}/10 {'pass' if passes else 'fail'}"
-            )
+            logger.info(f"  Iteration {iteration}/{max_iters}: score={score:.1f}/10 {'pass' if passes else 'fail'}")
 
             # Log individual dimension scores for analysis
-            for dim in ["naturalness", "specificity", "no_ai_tells", "conversational_flow",
-                        "appropriate_length", "language_consistency", "opener_variety"]:
+            for dim in [
+                "naturalness",
+                "specificity",
+                "no_ai_tells",
+                "conversational_flow",
+                "appropriate_length",
+                "language_consistency",
+                "opener_variety",
+            ]:
                 dim_score = result.get(dim, "N/A")
                 if dim_score != "N/A":
                     logger.debug(f"    {dim}: {dim_score}/10")
@@ -140,8 +144,7 @@ class AnswerValidator:
             # If not passing and we have more iterations, rewrite
             if iteration < max_iters:
                 rewrite_instructions = result.get(
-                    "rewrite_instructions",
-                    "Make it sound more natural and conversational."
+                    "rewrite_instructions", "Make it sound more natural and conversational."
                 )
 
                 # Add Hinglish-specific rewrite instruction if needed
@@ -155,16 +158,12 @@ class AnswerValidator:
                             "'Humne build kiya' not 'We built'."
                         )
 
-                answer = await self._rewrite_answer(
-                    question, answer, rewrite_instructions, context
-                )
+                answer = await self._rewrite_answer(question, answer, rewrite_instructions, context)
                 # Humanize the rewrite too
                 answer = self._humanizer.humanize(answer)
 
         # Return the best answer we got
-        logger.info(
-            f"Max iterations reached. Best score: {best_score:.1f}/10"
-        )
+        logger.info(f"Max iterations reached. Best score: {best_score:.1f}/10")
         return {
             "answer": best_answer,
             "score": best_score,
@@ -173,8 +172,12 @@ class AnswerValidator:
         }
 
     async def _generate_answer(
-        self, question: str, context: str, history: list[dict],
-        language: str = "en", previous_opener: str = "",
+        self,
+        question: str,
+        context: str,
+        history: list[dict],
+        language: str = "en",
+        previous_opener: str = "",
         session_buffer: str = "",
     ) -> str:
         """Generate the initial raw answer (language-aware)."""
@@ -203,6 +206,7 @@ class AnswerValidator:
                 )
 
             from ai.utils import generate_multi_provider_completion
+
             return await generate_multi_provider_completion(
                 system_prompt=sys_prompt,
                 user_prompt=user_prompt,
@@ -214,9 +218,7 @@ class AnswerValidator:
             logger.error(f"Answer generation failed: {e}")
             return ""
 
-    async def _validate_answer(
-        self, question: str, answer: str, context: str
-    ) -> dict:
+    async def _validate_answer(self, question: str, answer: str, context: str) -> dict:
         """Validate an answer for human authenticity."""
         try:
             user_prompt = ANSWER_VALIDATOR_USER_TEMPLATE.format(
@@ -226,6 +228,7 @@ class AnswerValidator:
             )
 
             from ai.utils import generate_multi_provider_completion
+
             content = await generate_multi_provider_completion(
                 system_prompt=ANSWER_VALIDATOR_PROMPT,
                 user_prompt=user_prompt,
@@ -255,9 +258,7 @@ class AnswerValidator:
             logger.error(f"Validation failed: {e}")
             return {"overall_score": 7.0, "passes": False, "rewrite_instructions": "Make it more natural."}
 
-    async def _rewrite_answer(
-        self, question: str, answer: str, instructions: str, context: str
-    ) -> str:
+    async def _rewrite_answer(self, question: str, answer: str, instructions: str, context: str) -> str:
         """Rewrite an answer based on validation feedback."""
         try:
             prompt = ANSWER_REWRITER_PROMPT.format(
@@ -268,6 +269,7 @@ class AnswerValidator:
             )
 
             from ai.utils import generate_multi_provider_completion
+
             rewritten = await generate_multi_provider_completion(
                 system_prompt="You are an expert technical interview coach refining candidate answers.",
                 user_prompt=prompt,
