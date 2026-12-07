@@ -2,15 +2,11 @@
 Answer Validator — Iterative Humanization Loop
 Generates an answer, validates it for human-ness, rewrites if needed.
 Loops until the answer passes or max iterations reached.
-
-V2: Added Hinglish-aware validation, opener diversity scoring, and quick mode.
 """
 
 import json
 import logging
 from typing import Optional
-
-from groq import AsyncGroq
 
 import config
 from ai.prompts import (
@@ -48,7 +44,6 @@ class AnswerValidator:
     QUICK_PASSING_SCORE = 6.5  # Relaxed threshold for live mode
 
     def __init__(self):
-        self._provider = config.get_active_llm_provider()
         self._humanizer = Humanizer()
 
     async def generate_validated_answer(
@@ -87,11 +82,11 @@ class AnswerValidator:
             return {"answer": "", "score": 0, "iterations": 0, "validation_details": {}}
 
         # Step 2: Humanize
-        answer = self._humanizer.humanize(raw_answer, mode="answer")
+        answer = self._humanizer.humanize(raw_answer)
 
         # Quick mode: return after humanization without validation loop
         if quick_mode:
-            logger.info(f"  ⚡ Quick mode: skipping validation loop")
+            logger.info("Quick mode: skipping the validation loop")
             return {
                 "answer": answer,
                 "score": 7.0,  # Assumed decent
@@ -164,7 +159,7 @@ class AnswerValidator:
                     question, answer, rewrite_instructions, context
                 )
                 # Humanize the rewrite too
-                answer = self._humanizer.humanize(answer, mode="answer")
+                answer = self._humanizer.humanize(answer)
 
         # Return the best answer we got
         logger.info(

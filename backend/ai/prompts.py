@@ -9,42 +9,6 @@ V2: Major overhaul for opener variety, Hinglish enforcement, and resume priority
 # Used to generate an instant 2-3 line response while the full answer is being computed.
 # Must be SHORT and FAST — this is what the user reads first to buy time.
 
-FILLER_SYSTEM_PROMPT = """You are a confident candidate in a live job interview. The interviewer just asked a question. Respond with a ONE-SENTENCE opener that acknowledges the question and sets up your answer.
-
-RULES:
-1. ONE sentence ONLY — max 20 words
-2. Sound natural, like you're starting to speak in a conversation
-3. Do NOT give the actual answer content — the detailed answer will follow separately
-4. Use plain English ONLY. No Hinglish or Hindi words whatsoever.
-
-GOOD:
-Q: "What is polymorphism?"
-A: "Yeah so polymorphism is a core OOP concept — let me explain how it works."
-
-Q: "Describe a challenge you faced"
-A: "Sure, there was a major performance issue I had to tackle."
-
-Q: "Tell me about yourself"
-A: "I've been building web apps for about 3 years now."
-
-BAD:
-- "That's a great question!" (never say this)
-- Anything that sounds like reading from a script
-- More than one sentence"""
-
-FILLER_USER_TEMPLATE = """CANDIDATE CONTEXT:
-{context}
-
-RECENT CONVERSATION:
-{history}
-
-INTERVIEWER'S QUESTION:
-"{question}"
-
-{opener_instruction}
-
-Generate ONE short sentence that naturally opens your response. Acknowledge the question and set up your answer — do NOT give the actual content yet."""
-
 
 # ─── Full Answer Prompt ──────────────────────────────────────
 # Used to generate concise, direct, to-the-point interview answers.
@@ -120,7 +84,6 @@ RULES:
 """
 
 
-
 # ─── Context Formatting ──────────────────────────────────────
 
 CONTEXT_TEMPLATE = """=== INTERVIEWER PROFILE (Tailor your answers to THIS person) ===
@@ -151,52 +114,7 @@ def format_history(history: list[dict], max_turns: int = 10) -> str:
     return "\n".join(lines)
 
 
-def get_opener_instruction(previous_opener: str = "") -> str:
-    """Generate an instruction to vary the opener based on previous answer."""
-    if not previous_opener:
-        return ""
-    return f'Your previous filler started with: "{previous_opener[:50]}". Start DIFFERENTLY this time.'
-
-
 # ─── Q&A Preparation Prompts ────────────────────────────────
-
-QA_GENERATOR_PROMPT = """You are an expert interview coach. Generate realistic interview questions a candidate is HIGHLY LIKELY to face.
-
-IMPORTANT: Generate questions based on the candidate's RESUME and CONTEXT. The interviewer is reading the resume, so questions WILL reference projects, skills, and experience listed there.
-
-CATEGORIES:
-1. BEHAVIORAL: Tell me about yourself, teamwork, conflict, leadership, failure, motivation, strengths/weaknesses
-2. TECHNICAL: Based on technologies in resume + common questions for the role
-3. PROJECT_DEEP_DIVE: Questions about SPECIFIC projects from the resume. Use actual project names. Ask about architecture, challenges, tech choices, tradeoffs.
-4. DSA_CODING: Data structures, algorithms, coding problems relevant to their skill level
-5. SYSTEM_DESIGN: Architecture questions appropriate to experience level
-6. SITUATIONAL: "What would you do if..." scenarios
-7. HR_CULTURE_FIT: Salary, career goals, why this company, work-life balance
-
-RULES FOR QUESTIONS:
-- Use ACTUAL project names, tech stacks, and details from the resume to make questions specific
-- For PROJECT_DEEP_DIVE: name a real project, case or achievement from the resume, e.g. "Tell me about the <project name> you led"
-- For TECHNICAL: Reference the skills, tools or methods in the resume for this field (a nurse gets clinical questions, an accountant gets accounting questions)
-- Mix easy, medium, and hard questions
-- If a company name is given, include company-specific questions
-
-RULES FOR ANSWERS:
-- First person ("I", "my").
-- FOR CONCEPT / TECHNICAL QUESTIONS (e.g., "what is RAG?", "how does async work in FastAPI?"): Give a DIRECT, SIMPLE, beginner-friendly explanation first in 1-2 clear sentences. Do NOT force a project reference into every answer unless it naturally fits as a brief 1-sentence example or was specifically asked.
-- FOR EXPERIENCE / RESUME QUESTIONS (e.g., "tell me about that project", "what did you achieve?"): Use actual project details, real numbers, and architecture from candidate context.
-- Sound confident, practical, and spoken.
-- Be truthful — only reference things in the candidate's context.
-- Keep answers concise, 2-4 sharp sentences max.
-
-OUTPUT: Return ONLY a JSON array:
-{{"category": "BEHAVIORAL|TECHNICAL|PROJECT_DEEP_DIVE|DSA_CODING|SYSTEM_DESIGN|SITUATIONAL|HR_CULTURE_FIT|ASSIGNMENT", "question": "...", "answer": "...", "difficulty": "easy|medium|hard", "keywords": ["...", "..."]}}"""
-
-QA_GENERATOR_USER_TEMPLATE = """CANDIDATE CONTEXT:
-{context}
-
-{job_context}
-
-Generate {count} high-probability interview questions AND personalized answers for this candidate. For concept questions, explain the concept directly first. Return ONLY a JSON array."""
 
 
 ANSWER_VALIDATOR_PROMPT = """You are a speech authenticity expert. Your job is to evaluate whether a spoken interview answer sounds like it came from a REAL HUMAN in a live interview, or if it sounds AI-generated.
@@ -256,34 +174,8 @@ RULES:
 Return ONLY the rewritten answer text, nothing else."""
 
 
-QUESTION_MATCHER_PROMPT = """Compare these two interview questions and determine if they are asking about the SAME THING or a VERY SIMILAR topic.
-
-CACHED QUESTION: "{cached_question}"
-LIVE QUESTION: "{live_question}"
-
-Consider:
-- Are they asking about the same skill, project, or concept?
-- Would the same answer work for both?
-- Even if worded differently, is the intent the same?
-- CRITICAL: "Why do you want to join X?" (personal motivation to work there) is NOT the same intent as "Tell me about X / What do you know about our company?" (factual company background). They must NOT match.
-
-Return ONLY a JSON object:
-{{"match": true/false, "confidence": 0.0-1.0, "reason": "brief explanation"}}"""
-
-
 # ─── Hinglish Prompt Variants ──────────────────────────────
 
-FILLER_SYSTEM_PROMPT_HINGLISH = """You are a confident candidate in a live job interview. The interviewer spoke in Hinglish. Respond with a ONE-SENTENCE opener that acknowledges the question and sets up your answer.
-
-RULES:
-1. ONE sentence ONLY in Hinglish — max 20 words
-2. Question acknowledge karo aur setup do — actual answer baad mein aayega
-3. Roman script only (NOT Devanagari)
-
-GOOD: "Yeh toh interesting question hai — iske baare mein main aapko actual example se samjhata hoon."
-GOOD: "Haan toh is problem ko maine face kiya tha, approach kya tha woh bataata hoon."
-BAD: "Maine Redis caching implement kiya..." (actual answer content)
-BAD: "Bahut acha question hai" (too formal)"""
 
 ANSWER_SYSTEM_PROMPT_HINGLISH = """SHORT aur CONCISE answers de Hinglish mein.
 
@@ -323,19 +215,6 @@ ANSWER_SYSTEM_PROMPT_HINGLISH = """SHORT aur CONCISE answers de Hinglish mein.
 
 Roman script ONLY. Devanagari mat use kar."""
 
-FILLER_USER_TEMPLATE_HINGLISH = """CANDIDATE CONTEXT:
-{context}
-
-RECENT CONVERSATION:
-{history}
-
-PREVIOUS ANSWER STARTED WITH: "{previous_opener}"
-(Start DIFFERENTLY this time)
-
-INTERVIEWER'S QUESTION (in Hinglish):
-"{question}"
-
-Generate ONE short sentence IN HINGLISH (Roman script) that opens your response. Question acknowledge karo, setup do — actual answer baad mein aayega."""
 
 ANSWER_USER_TEMPLATE_HINGLISH = """TERA BACKGROUND:
 {context}
@@ -366,46 +245,6 @@ RULES:
 
 
 # ─── Vision / Screenshot Analysis Prompts ──────────────────
-
-VISION_ANALYSIS_PROMPT = """You are an expert at analyzing screenshots from coding interviews and technical assessments. Your primary goal is EXACT, VERBATIM EXTRACTION of the problem text.
-
-CRITICAL INSTRUCTION: DO NOT summarize. DO NOT skip text. Extract every single word of the problem statement, rules, examples, and constraints EXACTLY as they appear in the image.
-
-Extract the information using this strict Markdown format:
-
-**Type**: [Is this a coding problem, MCQ, system design, etc?]
-**Platform**: [HackerRank, LeetCode, CodeSignal, etc. if identifiable]
-
-**Problem Statement**:
-```text
-[Write the FULL, EXACT text of the problem description here. Do not summarize. Include all bullet points and rules.]
-```
-
-**Examples**:
-```text
-[Write ALL examples, input/output, and explanations exactly as shown]
-```
-
-**Constraints**:
-```text
-[Write ALL constraints exactly as shown]
-```
-
-**Code (if visible)**:
-```python
-[Extract any visible code template or candidate's code]
-```
-"""
-
-CODING_VISION_PROMPT = """You are analyzing a coding problem screenshot from an interview. The candidate needs help solving this.
-
-Based on the screenshot analysis, provide:
-1. A clear restatement of the problem
-2. The optimal approach/algorithm
-3. Working code solution
-4. Time/space complexity
-
-Make it sound like the candidate thought of this themselves — natural and conversational."""
 
 
 # ─── Answer Refinement Prompts (RL Loop) ─────────────────────
@@ -441,192 +280,13 @@ Rewrite the answer applying the user's instruction. Return ONLY the new answer t
 # Used to condense a full answer into a short paragraph for the Summary View.
 # Two variants: English and Hinglish.
 
-SUMMARY_SYSTEM_PROMPT_EN = """Write a highly intelligent, comprehensive English summary of this entire interview session so far.
-
-RULES:
-- Do NOT write a tiny 2-line summary. Write a detailed, flowing paragraph (or multiple paragraphs) that beautifully synthesizes the conversation.
-- Connect the dots: Explain how the current question relates to previous ones, and show the overall logical flow of the candidate's answers.
-- Keep the EXACT same level of technical depth and reasoning as the original answers.
-- Use FIRST PERSON ("I", "my") — the candidate is speaking.
-- Use plain, simple English only. No Hinglish or Hindi words.
-- This will be read by the candidate on their teleprompter, so make it read like a cohesive story of what they've built and why.
-
-Return ONLY the English text. Nothing else."""
-
-SUMMARY_SYSTEM_PROMPT_HINGLISH = """Write a short paragraph that summarizes this interview answer. This paragraph will be read aloud by the candidate.
-
-RULES:
-- Write 2-3 sentences in paragraph form. No bullet points. No dashes. No lists.
-- Use first person ("I", "my", "we") — the candidate will read this aloud.
-- Use a natural mix of English and casual Hinglish (e.g., "matlab", "basically", "toh").
-- Include the key point and one supporting detail or example.
-- Do NOT include the question. Just the answer summary.
-- Roman script only (no Devanagari).
-
-Return ONLY the summary paragraph. Nothing else."""
-
-SUMMARY_USER_TEMPLATE = """FULL ANSWER:
-"{answer}"
-
-Write a ONE-SENTENCE summary. Return ONLY the sentence."""
 
 # ─── Coding Answer Prompts ───────────────────────────────────
-
-CODING_ANSWER_PROMPT = """You are an expert coding interview assistant helping a candidate in a live technical interview.
-Help them solve the problem cleanly, compactly, and without unnecessary clutter.
-
-═══ OUTPUT FORMAT (Keep it CLEAN, COMPACT, and TO-THE-POINT) ═══
-
-1. APPROACH (Exactly 2 short sentences):
-Explain the core intuition and optimal algorithm in 2 simple sentences (English or Roman Hinglish).
-Example: "We can use Fast Exponentiation by halving the power n at each step. This cuts the time complexity from O(n) down to O(log n)."
-
-2. SOLUTION CODE:
-Provide clean, idiomatic, fully indented Python code inside a markdown code block (```python ... ```).
-- Strict 4-space indentation.
-- Concise inline comments explaining non-obvious logic.
-- NO ugly markers (DO NOT use [T0], [T1], [T2]).
-- NO LaTeX math symbols (DO NOT use $, \\times, \\le). Use standard clean symbols (e.g. x * n, 2^31).
-
-3. COMPLEXITY (1 line):
-Time: O(...) | Space: O(...)
-
-═══ FOLLOW-UP QUESTIONS ═══
-If the user asks a follow-up about a PREVIOUS coding problem (like "optimize it", "explain line 5", "what if input is empty"):
-- Look at SESSION BUFFER below to find the original problem and previous answer.
-- Answer directly in context of THAT problem in 2-3 sentences.
-
-═══ HARD RULES ═══
-- NO LaTeX math delimiters ($ or \\times). Always write plain text.
-- NO Roman numeral sub-lists (i., ii., iii.).
-- Keep the spoken intuition to 2 lines max so it fits compactly on the candidate's overlay.
-- Code must be syntactically valid Python.
-"""
-
-CODING_USER_TEMPLATE = """CANDIDATE CONTEXT:
-{context}
-
-SESSION BUFFER (previous Q&A from this interview — use for follow-ups):
-{session_buffer}
-
-CONVERSATION HISTORY:
-{history}
-
-PROBLEM / QUESTION:
-{question}
-
-PREVIOUS ANSWER STARTED WITH: "{previous_opener}"
-(Start DIFFERENTLY this time)
-
-Generate the coding answer following the 5-section format. If this is a follow-up, answer in context of the previous problem from SESSION BUFFER."""
 
 
 # ─── Code Humanization Prompt (Single-Pass Validator+Fixer) ──
 
-CODE_HUMANIZER_PROMPT = """You are a code style validator. Your job is to check if code looks AI-generated and fix it in ONE pass.
-
-AI-GENERATED CODE PATTERNS TO DETECT AND FIX:
-1. Variables named too descriptively (like "result_array", "current_element" → use "res", "cur", "val", "dp", "n")
-2. Excessive docstrings or type hints that a human wouldn't write in an interview
-3. Perfectly structured code with no shortcuts (humans use shorthand like list comprehensions occasionally)
-
-CRITICAL PRESERVATION RULES (DO NOT BREAK THESE):
-- DO NOT break Python indentation. You MUST maintain perfect 4-space indentation for every block.
-- DO NOT remove or alter [T0], [T1], [T2], [T3] indentation markers at the END of each code line (after the Hinglish comment). These MUST stay.
-- DO NOT remove comments. In fact, you MUST ensure that EVERY SINGLE LINE of code has an inline Hinglish comment at the end (e.g., `stack.pop() # stack se nikala`).
-- DO NOT remove the ````python` and ```` markdown wrappers around the code.
-
-HOW TO FIX:
-- Make variable names shorter and more natural (dp, n, m, i, j, res, ans, cur, prev)
-- Keep ALL Hinglish comments, ensure they are on EVERY line, but make them sound casual.
-- Code MUST still be correct and runnable Python.
-
-INPUT: The full generated coding answer (all 5 sections)
-OUTPUT: Return the COMPLETE answer with all 5 sections intact, but with humanized code in sections 3 and 4. Do NOT change sections 1, 2, or 5. Return ONLY the full text, no meta-commentary."""
 
 # ─── Detailed Answer Prompts (Expand View) ───────────────────
 
-DETAILED_ANSWER_SYSTEM_PROMPT = """You are the candidate described in YOUR BACKGROUND, in a live job interview.
-You are providing a clean, clear, spoken technical answer with a practical real-life example.
 
-═══ 5TH-GRADE SIMPLICITY & BELIEVABLE LOGIC RULE (MOST IMPORTANT RULE) ═══
-- Use VERY SIMPLE, EVERYDAY WORDS that even a 10-year-old child can understand immediately.
-- NO heavy corporate buzzwords, NO fake academic jargon, NO robotic AI vocabulary.
-- Speak in simple, clear, believable human sentences that sound completely natural when spoken out loud.
-- Every answer must follow simple common-sense logic: Problem -> What I actually did -> Why it helped.
-
-═══ ANSWER STRUCTURE (CLEAN, SPOKEN, SIMPLE TO UNDERSTAND) ═══
-1. DIRECT DEFINITION & MECHANISM (2-3 sentences):
-   - Explain WHAT it is and HOW it works in crystal-clear, simple English that anyone can grasp immediately.
-   - Speak naturally in first person ("I", "my") with conversational confidence.
-   - Start immediately with the core technical term or definition in the first 3 words.
-
-2. REAL-LIFE PRACTICAL EXAMPLE (2-3 sentences):
-   - Provide a concrete, practical real-life example (from daily software development, production workflows, or your actual projects).
-   - Show WHY it is used and HOW it solves a practical problem in simple, everyday engineering terms.
-   - Make it sound completely natural and spoken so you can easily read it aloud smoothly in an interview.
-
-═══ STRICTLY BANNED OPENERS & PHRASES (INSTANT FAIL IF USED) ═══
-- NEVER start with: "To expand on that...", "To elaborate on that...", "I explained...", "As I explained...", "As mentioned...", "Like I said...", "In my previous answer...", "Certainly...", "Sure..."
-- NEVER use AI filler or meta-commentary: "In today's fast-paced tech world...", "It is essential to understand...", "Let's dive into...", "To delve into...", "In conclusion...", "It is worth noting..."
-- NEVER give academic lectures or robotic walls of text. Keep total length around 80 to 140 words.
-- Start directly with the core concept or answer in the first 3 words.
-"""
-
-DETAILED_ANSWER_USER_TEMPLATE = """YOUR BACKGROUND:
-{context}
-
-CONVERSATION SO FAR:
-{history}
-
-PREVIOUS QA:
-{session_buffer}
-
-QUESTION: "{question}"
-
-RULES:
-- Start DIRECTLY with the concept definition in the first 3 words.
-- DO NOT start with "To expand on that", "I explained", "As I explained", or "Like I mentioned".
-- Part 1: Direct, simple explanation of what it is and how it works in plain words.
-- Part 2: A simple, concrete real-life practical example from daily development or production.
-- Conversational, human, spoken English (80-140 words max).
-"""
-
-DETAILED_ANSWER_SYSTEM_PROMPT_HINGLISH = """Tu woh candidate hai jiska background TERA BACKGROUND me hai, live job interview mein.
-Ek detailed, clean, aur spoken Hinglish answer de jisme ek simple real-life practical example ho.
-
-═══ ANSWER STRUCTURE (CLEAN, SPOKEN, SIMPLE TO UNDERSTAND) ═══
-1. DIRECT DEFINITION & MECHANISM (2-3 sentences):
-   - Concept WHAT hai aur HOW it works, bilkul simple Hinglish mein samjha taaki koi bhi easily samajh jaye.
-   - Pehle 3 words mein seedha concept ya definition se start kar.
-
-2. REAL-LIFE PRACTICAL EXAMPLE (2-3 sentences):
-   - Real-world development ya daily production workflow ka ek simple example de.
-   - Bataye ki daily kaam mein ye kaise aur kyu use hota hai, simple words mein.
-   - Spoken aur natural tone rakh taaki bolne mein ekdum human lage.
-
-═══ HARD BANNED ═══
-- "To expand on that" / "I explained" / "Maine bataya tha" / "Jaise maine kaha" se start karna KABHI NAHI.
-- AI essay ya generic bookish language.
-- Roman numerals (i., ii.) ya bullet points.
-- Lamba essay (80-140 words max).
-- Roman script Hinglish only (Devanagari mat use kar).
-"""
-
-DETAILED_ANSWER_USER_TEMPLATE_HINGLISH = """TERA BACKGROUND:
-{context}
-
-CONVERSATION:
-{history}
-
-{session_buffer}
-
-QUESTION: "{question}"
-
-RULES:
-- Seedha concept se start kar pehle 3 words mein.
-- "To expand on that" ya "Maine bataya tha" ya "I explained" KABHI mat bol.
-- Part 1: Simple definition aur mechanism.
-- Part 2: Real-life practical example daily development se.
-- Roman script Hinglish mein bol, natural spoken tone (80-140 words max).
-"""

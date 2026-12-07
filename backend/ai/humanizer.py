@@ -1,108 +1,13 @@
 """
-Humanizer — Makes AI Output Sound Natural
-Post-processes AI responses to add fillers, pauses, and natural speech patterns.
-
-V2: Added Hinglish-specific casualization and improved filler system.
+Humanizer: a rule-based pass over a model's answer so it reads like something a person would say.
+No AI call: it drops assistant boilerplate, strips "as I explained" openers and uses contractions.
 """
 
 import re
-import random
-import logging
-
-logger = logging.getLogger("vettly.ai.humanizer")
 
 
 class Humanizer:
-    """
-    Transforms polished AI text into natural-sounding speech.
-    
-    Adds:
-    - Filler words (so, basically, you know, like)
-    - Pause markers [pause] for natural breathing
-    - Thinking sounds [hmm] before complex explanations
-    - Self-corrections for authenticity
-    - Hinglish code-switching when in Hinglish mode
-    """
-
-    # Common filler insertions
-    FILLERS_EN = [
-        "so basically",
-        "you know",
-        "like",
-        "I mean",
-        "actually",
-        "kind of",
-        "sort of",
-    ]
-
-    FILLERS_HINGLISH = [
-        "toh basically",
-        "matlab",
-        "you know na",
-        "actually",
-        "like",
-        "woh kya hai na",
-        "basically",
-        "dekho na",
-        "aur phir",
-    ]
-
-    # Words that sound too formal / AI-like (English)
-    FORMAL_TO_CASUAL_EN = {
-        "utilize": "use",
-        "implement": "build",
-        "leverage": "use",
-        "facilitate": "help with",
-        "demonstrate": "show",
-        "comprehensive": "full",
-        "Additionally": "Also",
-        "Furthermore": "And",
-        "However": "But",
-        "Therefore": "So",
-        "Consequently": "So",
-        "Nevertheless": "Still",
-        "In conclusion": "So yeah",
-        "To summarize": "So basically",
-        "It is worth noting": "The thing is",
-        "Certainly": "Yeah",
-        "Absolutely": "Yeah definitely",
-        "I'd be happy to": "So",
-        "That's a great question": "Hmm",
-        "In my experience": "From what I've seen",
-    }
-
-    # Hinglish-specific casualization — replace overly formal English with Hinglish equivalents
-    FORMAL_TO_CASUAL_HINGLISH = {
-        "I implemented": "Maine implement kiya",
-        "I utilized": "Maine use kiya",
-        "I developed": "Maine develop kiya",
-        "I built": "Maine build kiya",
-        "I designed": "Maine design kiya",
-        "I created": "Maine create kiya",
-        "we implemented": "humne implement kiya",
-        "we utilized": "humne use kiya",
-        "we developed": "humne develop kiya",
-        "we built": "humne build kiya",
-        "we designed": "humne design kiya",
-        "we created": "humne create kiya",
-        "which helped": "jisse help mili",
-        "which improved": "jisse improve hua",
-        "which reduced": "jisse reduce hua",
-        "resulting in": "aur isse",
-        "Additionally": "Aur phir",
-        "Furthermore": "Aur",
-        "However": "Lekin",
-        "Therefore": "Toh isliye",
-        "Consequently": "Toh",
-        "In conclusion": "Toh basically",
-        "To summarize": "Toh matlab",
-        "Certainly": "Haan",
-        "Absolutely": "Haan bilkul",
-        "That's a great question": "Hmm acha",
-        "In my experience": "Mera experience se",
-        "I'd be happy to": "Toh",
-        "It is worth noting": "Woh kya hai na",
-    }
+    """Cleans one answer at a time. Language matters only for contractions, which Hinglish text skips."""
 
     # Sentences that SCREAM "AI-generated"
     AI_PATTERNS = [
@@ -133,45 +38,14 @@ class Humanizer:
         """Set the output language (en, hi, hinglish)."""
         self._language = language
 
-    def humanize(self, text: str, mode: str = "answer") -> str:
-        """
-        Make AI text sound human.
-        
-        Args:
-            text: The AI-generated text.
-            mode: "filler" (light touch) or "answer" (full humanization).
-            
-        Returns:
-            Humanized text with pause markers and natural speech patterns.
-        """
+    def humanize(self, text: str) -> str:
+        """The answer without assistant boilerplate or meta openers, with contractions in English."""
         if not text:
             return text
-
-        # Step 1: Remove obvious AI patterns
-        text = self._remove_ai_patterns(text)
-
-        # Step 1b: Strip annoying meta openers ("To expand on that", "I explained", etc.)
-        text = self._strip_meta_openers(text)
-
-        # Step 2: Add natural pauses (DISABLED per user request for directness)
-        # if mode == "answer":
-        #     text = self._add_pauses(text)
-
-        # Step 4: Add filler words (DISABLED per user request for directness)
-        # if mode == "answer":
-        #     text = self._add_fillers(text, max_fillers=3)
-        # else:
-        #     text = self._add_fillers(text, max_fillers=1)
-
-        # Step 5: Ensure contractions (English only — Hinglish doesn't use them the same way)
-        if self._language not in ("hi", "hinglish"):
+        text = self._strip_meta_openers(self._remove_ai_patterns(text))
+        if self._language not in ("hi", "hinglish"):   # Hinglish doesn't contract the same way
             text = self._ensure_contractions(text)
-
-        # Step 7: Clean up
-        text = self._clean_up(text)
-        text = self._strip_meta_openers(text)
-
-        return text
+        return self._strip_meta_openers(text.replace("..", ".").strip())
 
     def _strip_meta_openers(self, text: str) -> str:
         """Strip annoying meta-phrases like 'To expand on that', 'I explained', etc."""
@@ -200,80 +74,6 @@ class Humanizer:
         for pattern in self.AI_PATTERNS:
             text = re.sub(pattern, "", text, flags=re.IGNORECASE)
         return text.strip()
-
-    def _casualize(self, text: str) -> str:
-        """Replace formal words with casual equivalents (language-aware)."""
-        if self._language in ("hi", "hinglish"):
-            mappings = self.FORMAL_TO_CASUAL_HINGLISH
-        else:
-            mappings = self.FORMAL_TO_CASUAL_EN
-
-        for formal, casual in mappings.items():
-            text = text.replace(formal, casual)
-        return text
-
-    def _add_pauses(self, text: str) -> str:
-        """Insert [pause] markers at natural breathing points."""
-        sentences = text.split(". ")
-        if len(sentences) < 3:
-            return text
-
-        # Add pause after every 2-3 sentences
-        result = []
-        for i, sentence in enumerate(sentences):
-            result.append(sentence)
-            # Add pause at natural break points (not at the end)
-            if i > 0 and i < len(sentences) - 1 and i % 2 == 1:
-                if random.random() > 0.4:  # 60% chance of pause
-                    result.append("[pause]")
-
-        return ". ".join(result)
-
-    def _add_fillers(self, text: str, max_fillers: int = 3) -> str:
-        """Insert natural filler words at sentence boundaries (language-aware)."""
-        fillers = self.FILLERS_HINGLISH if self._language in ("hi", "hinglish") else self.FILLERS_EN
-
-        sentences = text.split(". ")
-        if len(sentences) < 2:
-            return text
-
-        filler_count = 0
-        result = []
-
-        for i, sentence in enumerate(sentences):
-            # Skip first sentence and don't over-fill
-            if i > 0 and filler_count < max_fillers and random.random() > 0.6:
-                filler = random.choice(fillers)
-                # Only add if sentence doesn't already start with a filler-like word
-                if not sentence.lower().startswith(("so ", "yeah ", "like ", "and ", "toh ", "matlab ", "haan ", "aur ")):
-                    sentence = f"{filler}, {sentence.lstrip()}"
-                    filler_count += 1
-
-            result.append(sentence)
-
-        return ". ".join(result)
-
-    def _add_thinking_sounds(self, text: str) -> str:
-        """Add [hmm] before complex or technical explanations."""
-        # Add [hmm] before technical terms or complex explanations
-        tech_triggers = [
-            "architecture", "algorithm", "pipeline", "infrastructure",
-            "microservice", "deployment", "scalab", "optimiz",
-            "database", "API", "backend", "frontend", "system design",
-        ]
-
-        for trigger in tech_triggers:
-            if trigger.lower() in text.lower():
-                # Add [hmm] before the first occurrence of a technical explanation
-                idx = text.lower().find(trigger.lower())
-                # Find the start of the sentence containing this word
-                sentence_start = text.rfind(". ", 0, idx)
-                if sentence_start > 0:
-                    # Insert [hmm] at the start of this sentence
-                    text = text[:sentence_start + 2] + "[hmm] " + text[sentence_start + 2:]
-                    break  # Only add one [hmm]
-
-        return text
 
     def _ensure_contractions(self, text: str) -> str:
         """Convert formal forms to contractions."""
@@ -320,14 +120,3 @@ class Humanizer:
             parts[i] = part
 
         return "".join(parts)
-
-    def _clean_up(self, text: str) -> str:
-        """Final cleanup pass."""
-        # Remove double periods
-        text = text.replace("..", ".")
-        # Remove empty pause markers
-        text = text.replace("[pause] [pause]", "[pause]")
-        # Ensure no trailing whitespace
-        text = text.strip()
-
-        return text

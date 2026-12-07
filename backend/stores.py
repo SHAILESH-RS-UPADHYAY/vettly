@@ -27,9 +27,6 @@ class HistoryStore:
     def save(self) -> None:
         docstore.save(self._user, "history", self._sessions)
 
-    def add_session(self, session: dict) -> dict:
-        """Add a new interview session (delegates to upsert_session for deduplication)."""
-        return self.upsert_session(session)
 
     def upsert_session(self, session: dict) -> dict:
         """Add or update an existing interview session by ID or content deduplication."""
@@ -240,11 +237,6 @@ class ChatHistoryStore:
         ch["updated"] = msg["ts"]
         self.save()
 
-    def set_history(self, history: list[dict]) -> None:
-        ch = self._open()
-        ch["messages"] = [m for m in history if isinstance(m, dict) and m.get("role") in ("user", "assistant")]
-        ch["updated"] = self._now()
-        self.save()
 
     def clear(self) -> None:
         self._open()["messages"] = []
@@ -406,16 +398,6 @@ class RecycleBinStore:
             self.save()
         return target
 
-    def restore_chat_batch(self, batch_id: str) -> Optional[list[dict]]:
-        target_messages = None
-        for c in self._data["chats"]:
-            if str(c.get("id")) == str(batch_id):
-                target_messages = c.get("messages", [])
-                break
-        if target_messages is not None:
-            self._data["chats"] = [c for c in self._data["chats"] if str(c.get("id")) != str(batch_id)]
-            self.save()
-        return target_messages
 
     def delete_item(self, item_type: str, item_id: str) -> bool:
         if item_type == "session":
@@ -433,8 +415,6 @@ class RecycleBinStore:
     def empty_all(self) -> None:
         self._data = {"sessions": [], "chats": []}
         self.save()
-
-
 
 
 class ProfileStore:
