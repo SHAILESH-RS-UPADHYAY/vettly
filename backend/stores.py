@@ -97,12 +97,6 @@ class HistoryStore:
             return True
         return False
 
-    def clear(self) -> None:
-        """Clear all history."""
-        self._sessions = []
-        self.save()
-        logger.info("All history cleared")
-
     @property
     def count(self) -> int:
         return len(self._sessions)
@@ -258,11 +252,6 @@ class ChatHistoryStore:
         ch["updated"] = msg["ts"]
         self.save()
 
-    def clear(self) -> None:
-        self._open()["messages"] = []
-        self.save()
-        logger.info("Chat chapter cleared")
-
     # ── chapters ──
     def chapters(self) -> dict:
         order = {c["id"]: i + 1 for i, c in enumerate(self._doc["items"])}  # numbered in the order they were begun
@@ -386,21 +375,6 @@ class RecycleBinStore:
         }
         self._data["sessions"] = [s for s in self._data["sessions"] if str(s.get("id")) != item["id"]]
         self._data["sessions"].insert(0, item)
-        self.save()
-        return item
-
-    def trash_chats(self, chat_messages: list[dict]) -> dict:
-        from datetime import datetime
-
-        if not chat_messages:
-            return {"count": 0}
-        item = {
-            "id": f"chat_batch_{int(datetime.now().timestamp() * 1000)}",
-            "deleted_at": datetime.now().isoformat(),
-            "messages": chat_messages,
-            "count": len(chat_messages),
-        }
-        self._data["chats"].insert(0, item)
         self.save()
         return item
 

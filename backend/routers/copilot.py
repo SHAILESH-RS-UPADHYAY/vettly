@@ -1,6 +1,5 @@
 """Live Copilot routes: answers in the candidate's voice, the chapters of the register, and their history."""
 
-import json
 import logging
 import time
 from typing import Optional
@@ -182,16 +181,6 @@ async def get_chat_history():
     return {"history": chat_store.get_history()}
 
 
-@router.delete("/api/chat/history")
-async def clear_chat_history():
-    """Clear persistent chat history and archive in Recycle Bin."""
-    current_chats = chat_store.get_history()
-    if current_chats:
-        recycle_bin_store.trash_chats(current_chats)
-    chat_store.clear()
-    return {"status": "success", "message": "Chat history moved to Recycle Bin"}
-
-
 # ─── The register: chapters of the Live Copilot ───────────────
 
 
@@ -297,90 +286,4 @@ Provide the clean spoken technical expansion with a real-life example."""
         return {"status": "success", "detailed_answer": reply_text}
     except Exception as e:
         logger.error(f"Chat expand error: {e}")
-        return JSONResponse(status_code=500, content={"error": str(e)})
-
-
-# ─── Preferences learned from the chat ────────────────────────
-
-
-class ChatAnalyzeRequest(BaseModel):
-    history: list[dict] = []
-
-
-@router.post("/api/chat/analyze")
-async def analyze_chat_history(req: ChatAnalyzeRequest):
-    """Analyze full chat history and extract actionable preferences/instructions for permanent storage."""
-    try:
-        if not req.history or len(req.history) < 2:
-            return {"status": "success", "extracted": 0, "message": "Not enough history to analyze."}
-
-        # Build conversation text
-        convo_text = "\n".join(
-            f"{'USER' if m.get('role') == 'user' else 'ASSISTANT'}: {m.get('content', '')}"
-            for m in req.history[-30:]  # Last 30 messages
-        )
-
-        analysis_prompt = """You are an AI behavior analyst. Review this conversation between a user and their AI interview coach.
-
-Extract ALL actionable instructions, preferences, corrections, and rules that the user has explicitly or implicitly communicated.
-
-Categories to look for:
-1. LANGUAGE PREFERENCES: How the AI should speak (Hinglish, English, casual, formal)
-2. ANSWER STYLE: How long answers should be, what to include/exclude
-3. PROJECT CORRECTIONS: Any factual corrections about the user's projects, tech stacks, or experience
-4. BEHAVIORAL RULES: Things the AI should always/never do
-5. INTERVIEW STRATEGIES: How to handle specific question types
-
-OUTPUT: Return a JSON array of extracted instructions. Each item:
-{"type": "LANGUAGE|STYLE|CORRECTION|RULE|STRATEGY", "instruction": "the specific instruction to remember"}
-
-If no actionable instructions were found, return an empty array: []
-Return ONLY the JSON array."""
-
-        content = (
-            await llm.generate_multi_provider_completion(
-                system_prompt=analysis_prompt,
-                user_prompt=f"CONVERSATION:\n{convo_text}",
-                max_tokens=2000,
-                temperature=0.3,
-            )
-        ).strip()
-
-        # Parse JSON
-        if "```json" in content:
-            content = content.split("```json", 1)[1].split("```", 1)[0].strip()
-        elif "```" in content:
-            content = content.split("```", 1)[1].split("```", 1)[0].strip()
-
-        start = content.find("[")
-        end = content.rfind("]")
-        if start != -1 and end != -1:
-            content = content[start : end + 1]
-
-        instructions = json.loads(content)
-
-        if not isinstance(instructions, list):
-            instructions = []
-
-        # Save each extracted instruction as permanent context
-        saved_count = 0
-        for item in instructions:
-            if isinstance(item, dict) and item.get("instruction"):
-                key = f"CHAT_ANALYZED_{item.get('type', 'RULE')}_{int(time.time())}_{saved_count}"
-                context_engine.add_custom_context(key, f"[{item.get('type', 'RULE')}] {item['instruction']}")
-                saved_count += 1
-
-        logger.info(f"Chat analysis complete: {saved_count} preferences extracted and saved")
-        return {
-            "status": "success",
-            "extracted": saved_count,
-            "instructions": instructions,
-            "message": f"Extracted and saved {saved_count} preferences from chat history.",
-        }
-
-    except json.JSONDecodeError:
-        logger.warning("Chat analysis returned invalid JSON")
-        return {"status": "success", "extracted": 0, "message": "No actionable preferences found."}
-    except Exception as e:
-        logger.error(f"Chat analysis failed: {e}")
         return JSONResponse(status_code=500, content={"error": str(e)})
