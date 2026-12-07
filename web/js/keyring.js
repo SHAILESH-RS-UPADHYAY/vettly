@@ -3,7 +3,7 @@
  * (Gemini → Groq → Claude → OpenAI). KeyGuide: an illustrated, step-by-step "how to get a key" for each provider.
  * Passport: the signed-in account, profile, export and delete.
  * Server: GET/POST/DELETE /api/ai-key, POST /api/ai-key/test, GET /api/me/export, DELETE /api/me (see allowance.py).
- * Uses API_BASE / escapeHtml from dashboard.js, Motion.toast, window.Auth and Onboard.
+ * Uses API_BASE / api / escapeHtml / icon from dashboard.js, Motion.toast, window.Auth and Onboard.
  */
 const KEY_PROVIDERS = [
     { id: 'gemini', name: 'Gemini', by: 'Google AI Studio', free: true, mark: 'G', prefix: 'AIza', site: 'aistudio.google.com', url: 'https://aistudio.google.com/apikey',
@@ -27,7 +27,6 @@ const OWN_PRESETS = [
 
 const KeyRing = (() => {
     let status = null, ownEditing = false;
-    const icon = (n, cls = '') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
     const presetOf = c => OWN_PRESETS.find(p => p.base && c?.base_url?.startsWith(p.base)) || OWN_PRESETS.at(-1);
 
     // your own provider: a folded section under the four; saved, it shows what it uses and where it sits in the order
@@ -63,13 +62,6 @@ const KeyRing = (() => {
                 <p class="kr-msg" role="status" aria-live="polite"></p>
             </details>`;
     }
-    const api = async (method, path, body) => {
-        const res = await fetch(`${API_BASE}${path}`, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body && JSON.stringify(body) });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || data.detail || `The server answered ${res.status}`);
-        return data;
-    };
-
     function summary(s) {
         const saved = KEY_PROVIDERS.filter(p => s.keys?.[p.id]?.saved);
         if (saved.length) return `${icon('check-bold')}<span>Using your keys: ${saved.map(p => p.name).join(' → ')}. No daily limit.</span>`;
@@ -268,7 +260,7 @@ const KeyRing = (() => {
     }
 
     document.addEventListener('click', e => { const g = e.target.closest('[data-guide]'); if (g) KeyGuide.open(g.dataset.guide); });
-    return { load, mount, unmount, prime, status: () => status, focusProvider, api };
+    return { load, mount, unmount, prime, status: () => status, focusProvider };
 })();
 
 /* ── KeyGuide: how to get each key, as illustrated steps with a moving cursor ── */
@@ -306,7 +298,6 @@ const KeyGuide = (() => {
     };
     let dlg, provider = 'gemini', step = 0, anim = [];
     const P = id => KEY_PROVIDERS.find(p => p.id === id);
-    const icon = n => `<svg aria-hidden="true"><use href="#i-${n}"/></svg>`;
 
     // the little screen: a browser window drawn in Vettly's style (not a copy of the provider's site)
     function screen(p, s) {
@@ -423,7 +414,6 @@ const KeyGuide = (() => {
 
 /* ── Passport: who you are here, and your data ── */
 const Passport = (() => {
-    const icon = (n, cls = '') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
     const METHOD = { google: 'Google', github: 'GitHub', linkedin: 'LinkedIn', linkedin_oidc: 'LinkedIn', password: 'Email & password', email: 'Email code' };
     // a machine-readable line, the way real passports end
     const mrz = (name, since) => {
@@ -526,7 +516,6 @@ const KeyNudge = (() => {
     function show() {
         if (!due || card || document.querySelector('dialog[open]') || document.documentElement.classList.contains('splashing')) return;
         due = false;
-        const icon = name => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
         card = document.createElement('aside');
         card.className = 'key-nudge';
         card.setAttribute('role', 'status');

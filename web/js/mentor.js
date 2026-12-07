@@ -1,6 +1,5 @@
 /**
- * Vettly Mentor — a floating Gemini chat on every tab that doubles as the
- * Live Copilot "Doubt Desk".
+ * Vettly Mentor: a floating chat on every tab that doubles as the Live Copilot's "Doubt Desk".
  *
  *   · "@N" cites Prep Studio question N (typing "@" opens a picker)
  *   · "Ask Doubt" on a Copilot answer pins it; a beam links it to the panel
@@ -202,17 +201,10 @@ function mentorToggle(open = document.getElementById('mentor').dataset.state !==
 // Called by switchSection: the subtitle and empty-state hints follow the page
 function mentorSyncMode() {
     document.getElementById('mentor-sub').textContent = document.body.dataset.section === 'chat'
-        ? 'Gemini Pro, reading this chat'
-        : 'Gemini Pro, reading your prep bank';
+        ? 'Reading this chat'
+        : 'Reading your prep bank';
     if (mentor.rendered && !mentor.history.length) mentorRenderAll();
     mentorFlowKick();
-}
-
-function mentorReset() {
-    if (mentor.busy) return;
-    mentor.history = [];
-    mentorStore.set(MENTOR_KEYS.history, []);
-    mentorRenderAll();
 }
 
 // ─── A new page: the written one turns over like a notepad leaf; Undo brings it back for a few seconds ───

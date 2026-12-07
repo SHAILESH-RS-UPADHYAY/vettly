@@ -5,11 +5,10 @@
  * circle; Day / Night / Match device switches the theme the same way. Arrow keys preview, Enter wears, Esc reverts.
  * "Skip" keeps the default look. Shown once (localStorage), and again any time from the Atelier or the palette.
  * Motion: GSAP SplitText (the title) and GSAP for the preview's entrance, WAAPI for the cards, a small drag-with-
- * momentum for the rail on a mouse; Calm and reduced motion turn it all off. Uses Appearance (appearance.js), Motion and the icon sprite.
+ * momentum for the rail on a mouse; Calm and reduced motion turn it all off. Uses Appearance (appearance.js), Motion and icon() from dashboard.js.
  */
 const LookBook = (() => {
     const SEEN = 'vettly_lookbook_v1';
-    const icon = (n, cls = '') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
     const calm = () => !!window.Motion?.calm?.() || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const seen = () => { try { return localStorage.getItem(SEEN) === 'done'; } catch (e) { return true; } };
     const markSeen = () => { try { localStorage.setItem(SEEN, 'done'); } catch (e) { /* private mode */ } };

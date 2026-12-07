@@ -47,7 +47,6 @@ const Onboard = (() => {
     const ICONS = ['all', 'brain', 'target', 'path', 'toolbox', 'layout', 'bulb', 'chats', 'star'];
     let profile = {}, current = null, typer = null;
     const stopTyping = () => { typer?.(); typer = null; };
-    const esc = s => escapeHtml(String(s || ''));
 
     const hasTour = () => typeof Tour !== 'undefined';
     const S = typeof OnboardScenes !== 'undefined' ? OnboardScenes : null;
@@ -85,11 +84,11 @@ const Onboard = (() => {
 
     function fields(n) {
         const other = profile.field && !FIELDS.includes(profile.field);
-        if (n === 2) return `<label class="ob-field"><span>Your name</span><input name="name" required maxlength="80" autocomplete="name" value="${esc(profile.name)}" placeholder="Asha Verma"></label>
+        if (n === 2) return `<label class="ob-field"><span>Your name</span><input name="name" required maxlength="80" autocomplete="name" value="${escapeHtml(profile.name)}" placeholder="Asha Verma"></label>
             <p class="ob-error" role="alert" hidden>Add your name to continue.</p>`;
         if (n === 3) return `<label class="ob-field"><span>Your field</span>
                 <select name="field" required>${FIELDS.map(f => opt(f, FIELD_META[f], profile.field === f || (other && f === 'Other'))).join('')}</select></label>
-            <label class="ob-field ob-other"${other ? '' : ' hidden'}><span>Which field?</span><input name="field_other" maxlength="60" value="${other ? esc(profile.field) : ''}" placeholder="Aviation, agriculture, journalism..."></label>`;
+            <label class="ob-field ob-other"${other ? '' : ' hidden'}><span>Which field?</span><input name="field_other" maxlength="60" value="${other ? escapeHtml(profile.field) : ''}" placeholder="Aviation, agriculture, journalism..."></label>`;
         if (n === 4) return `<div class="ob-field ob-rolefield">
                 <span class="ob-rf-head"><span id="ob-roles-l">Roles you're preparing for</span><small class="ob-rf-n" aria-live="polite"></small></span>
                 <div class="ob-tray">
@@ -97,7 +96,7 @@ const Onboard = (() => {
                     <span class="ob-tray-in"><input name="role_new" maxlength="80" autocomplete="organization-title" enterkeyhint="enter" aria-labelledby="ob-roles-l" aria-describedby="ob-roles-hint" placeholder="${ROLE_CYCLE[0]}">
                         <button type="button" class="ob-role-add" data-ob-role-add hidden><svg aria-hidden="true"><use href="#i-plus"/></svg>Add</button></span>
                 </div>
-                <input type="hidden" name="role" value="${esc(rolesOf(profile).join(SEP))}">
+                <input type="hidden" name="role" value="${escapeHtml(rolesOf(profile).join(SEP))}">
             </div>
             <div class="ob-roles" role="group" aria-label="Suggested roles"></div>
             <label class="ob-field"><span>Your level</span>
@@ -166,7 +165,7 @@ const Onboard = (() => {
         form.querySelectorAll('[data-v]').forEach(el => {
             const val = v[el.dataset.v];
             const parts = el.dataset.v === 'role' ? val.split(SEP).filter(Boolean) : [];
-            if (parts.length > 1) el.innerHTML = parts.map(p => `<span class="b-role">${esc(p)}</span>`).join('');
+            if (parts.length > 1) el.innerHTML = parts.map(p => `<span class="b-role">${escapeHtml(p)}</span>`).join('');
             else el.textContent = val || el.dataset.ph || '';
             el.classList.toggle('empty', !val);
         });
@@ -231,7 +230,7 @@ const Onboard = (() => {
         async function loadKeys() {
             if (!form.querySelector('.ob-key') || !window.KeyRing) return;
             try {
-                const st = await KeyRing.api('GET', '/api/ai-key');
+                const st = await api('GET', '/api/ai-key');
                 form.querySelectorAll('.ob-key').forEach(row => {
                     const k = st.keys?.[row.dataset.p];
                     if (k?.saved) markSaved(row, k.last4);
@@ -245,13 +244,13 @@ const Onboard = (() => {
             if (!key || row.classList.contains('is-saved')) return true;
             btn.disabled = true; keyState(row, 'Saving…');
             try {
-                const st = await KeyRing.api('POST', '/api/ai-key', { provider: row.dataset.p, key });
+                const st = await api('POST', '/api/ai-key', { provider: row.dataset.p, key });
                 markSaved(row, st.keys?.[row.dataset.p]?.last4 || key.slice(-4));
                 keyState(row, 'Saved. Checking it with the provider…');
                 Motion.burst?.(row.querySelector('.ob-key-mark'), 12, ['var(--ok)', 'var(--accent)']);
                 relabel();
                 window.Daybook?.refresh?.();
-                KeyRing.api('POST', '/api/ai-key/test', { provider: row.dataset.p })
+                api('POST', '/api/ai-key/test', { provider: row.dataset.p })
                     .then(r => {
                         keyState(row, r.ok ? `✓ ${r.message}` : r.message, r.ok ? '' : 'bad');
                         if (!r.ok) {   // rejected: open the box again for a fresh key
@@ -293,7 +292,7 @@ const Onboard = (() => {
         const live = () => [...picked.children].filter(x => !x.classList.contains('is-leaving'));   // not the one fading out
         const chipFor = r => [...form.querySelectorAll('.ob-role')].find(c => same(c.dataset.role, r));
         const still = () => Motion.calm();
-        const tokHtml = r => `<span class="ob-tok-t">${esc(r)}</span><button type="button" class="ob-tok-x" data-ob-unrole aria-label="Remove ${esc(r)}"><svg aria-hidden="true"><use href="#i-x-bold"/></svg></button>`;
+        const tokHtml = r => `<span class="ob-tok-t">${escapeHtml(r)}</span><button type="button" class="ob-tok-x" data-ob-unrole aria-label="Remove ${escapeHtml(r)}"><svg aria-hidden="true"><use href="#i-x-bold"/></svg></button>`;
         function tok(r) { const li = document.createElement('li'); li.className = 'ob-tok'; li.dataset.role = r; li.innerHTML = tokHtml(r); return li; }
         // everything that follows the list: the hidden value, the badge, the count, the chips and the box's hint
         function roleState() {
@@ -374,7 +373,7 @@ const Onboard = (() => {
             const box = form.querySelector('.ob-roles');
             if (!box) return;
             const list = FIELD_ROLES[fieldNow()] || ROLE_CYCLE.slice(0, 6);
-            box.innerHTML = `<span class="ob-roles-k" id="ob-roles-hint">Tap to add · tap again to remove</span>${list.map((r, i) => `<button type="button" class="chip ob-role" data-role="${esc(r)}" style="--i:${i}" aria-pressed="false"><span class="ob-role-mark" aria-hidden="true"><svg class="ob-rm-plus"><use href="#i-plus"/></svg><svg class="ob-rm-tick"><use href="#i-check-bold"/></svg></span>${esc(r)}</button>`).join('')}`;
+            box.innerHTML = `<span class="ob-roles-k" id="ob-roles-hint">Tap to add · tap again to remove</span>${list.map((r, i) => `<button type="button" class="chip ob-role" data-role="${escapeHtml(r)}" style="--i:${i}" aria-pressed="false"><span class="ob-role-mark" aria-hidden="true"><svg class="ob-rm-plus"><use href="#i-plus"/></svg><svg class="ob-rm-tick"><use href="#i-check-bold"/></svg></span>${escapeHtml(r)}</button>`).join('')}`;
             drawTray();
         }
         form.addEventListener('click', e => {
@@ -492,7 +491,7 @@ const Onboard = (() => {
         if (!group || !categories?.length) return;
         group.innerHTML = categories.map((c, i) => {
             PREP_CATS[c.id] = PREP_CATS[c.id] || [c.label, TONES[i % TONES.length], ICONS[i % ICONS.length]];
-            return `<button type="button" class="cat-tile category-btn${i ? '' : ' active'}" data-tone="${TONES[i % TONES.length]}" aria-pressed="${!i}" style="--i:${i}" onclick="selectCategory('${c.id}', this)"><svg aria-hidden="true"><use href="#i-${ICONS[i % ICONS.length]}"/></svg><span>${esc(c.label)}</span></button>`;
+            return `<button type="button" class="cat-tile category-btn${i ? '' : ' active'}" data-tone="${TONES[i % TONES.length]}" aria-pressed="${!i}" style="--i:${i}" onclick="selectCategory('${c.id}', this)"><svg aria-hidden="true"><use href="#i-${ICONS[i % ICONS.length]}"/></svg><span>${escapeHtml(c.label)}</span></button>`;
         }).join('');
         currentPrepCategory = categories[0].id;
     }

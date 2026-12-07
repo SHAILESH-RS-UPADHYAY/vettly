@@ -1442,7 +1442,7 @@ textarea, input, select, img, pre { max-width: 100%; }
    PRO-LEVEL BLUEPRINT CONFIRMATION & ACTION MODAL (TASTE + PRO MAX)
    ═══════════════════════════════════════════════════════════════════ */
 
-.acemate-modal-backdrop {
+.modal-backdrop {
     position: fixed;
     inset: 0;
     z-index: 9999;
@@ -1459,19 +1459,19 @@ textarea, input, select, img, pre { max-width: 100%; }
     transition: opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.theme-dark .acemate-modal-backdrop {
+.theme-dark .modal-backdrop {
     background: rgba(4, 6, 16, 0.72);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
 }
 
-.acemate-modal-backdrop.active {
+.modal-backdrop.active {
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
 }
 
-.acemate-modal-card {
+.modal-card {
     position: relative;
     width: 100%;
     max-width: 408px;
@@ -1490,7 +1490,7 @@ textarea, input, select, img, pre { max-width: 100%; }
         opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.theme-dark .acemate-modal-card {
+.theme-dark .modal-card {
     background: rgba(15, 22, 46, 0.96);
     border-color: rgba(255, 255, 255, 0.14);
     box-shadow:
@@ -1499,33 +1499,33 @@ textarea, input, select, img, pre { max-width: 100%; }
         inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
-.acemate-modal-backdrop.active .acemate-modal-card {
+.modal-backdrop.active .modal-card {
     transform: scale(1) translateY(0);
     opacity: 1;
 }
 
-.acemate-modal-accent {
+.modal-accent {
     height: 3.5px;
     width: 100%;
     background: linear-gradient(90deg, #dc2626 0%, #ea580c 100%);
 }
 
-.acemate-modal-accent.warning {
+.modal-accent.warning {
     background: linear-gradient(90deg, #ea580c 0%, #f59e0b 100%);
 }
 
-.acemate-modal-accent.primary {
+.modal-accent.primary {
     background: linear-gradient(90deg, var(--poster-orange) 0%, #3b82f6 100%);
 }
 
-.acemate-modal-topbar {
+.modal-topbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 14px 18px 0;
 }
 
-.acemate-modal-close {
+.modal-close {
     width: 28px;
     height: 28px;
     border-radius: 7px;
@@ -1539,30 +1539,30 @@ textarea, input, select, img, pre { max-width: 100%; }
     transition: var(--transition);
 }
 
-.acemate-modal-close:hover {
+.modal-close:hover {
     background: rgba(220, 38, 38, 0.1);
     color: var(--poster-red);
     border-color: rgba(220, 38, 38, 0.25);
 }
 
-.acemate-modal-close:active {
+.modal-close:active {
     transform: scale(0.95);
 }
 
-.acemate-modal-body {
+.modal-body {
     padding: 14px 18px 18px;
     display: flex;
     flex-direction: column;
     gap: 14px;
 }
 
-.acemate-modal-header-row {
+.modal-header-row {
     display: flex;
     align-items: flex-start;
     gap: 14px;
 }
 
-.acemate-modal-icon-wrap {
+.modal-icon-wrap {
     width: 42px;
     height: 42px;
     min-width: 42px;
@@ -1574,38 +1574,38 @@ textarea, input, select, img, pre { max-width: 100%; }
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
-.acemate-modal-icon-wrap.danger {
+.modal-icon-wrap.danger {
     background: rgba(220, 38, 38, 0.1);
     color: #dc2626;
     border: 1.5px solid rgba(220, 38, 38, 0.26);
 }
 
-.theme-dark .acemate-modal-icon-wrap.danger {
+.theme-dark .modal-icon-wrap.danger {
     background: rgba(244, 63, 94, 0.14);
     color: #fb7185;
     border-color: rgba(244, 63, 94, 0.32);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
-.acemate-modal-icon-wrap.warning {
+.modal-icon-wrap.warning {
     background: rgba(234, 88, 12, 0.1);
     color: #ea580c;
     border: 1.5px solid rgba(234, 88, 12, 0.28);
 }
 
-.acemate-modal-icon-wrap.primary {
+.modal-icon-wrap.primary {
     background: rgba(37, 99, 235, 0.1);
     color: #2563eb;
     border: 1.5px solid rgba(37, 99, 235, 0.26);
 }
 
-.theme-dark .acemate-modal-icon-wrap.primary {
+.theme-dark .modal-icon-wrap.primary {
     background: rgba(56, 189, 248, 0.14);
     color: #38bdf8;
     border-color: rgba(56, 189, 248, 0.32);
 }
 
-.acemate-modal-copy {
+.modal-copy {
     display: flex;
     flex-direction: column;
     gap: 5px;
@@ -1613,7 +1613,7 @@ textarea, input, select, img, pre { max-width: 100%; }
     min-width: 0;
 }
 
-.acemate-modal-title {
+.modal-title {
     font-family: var(--font);
     font-size: 16.5px;
     font-weight: 700;
@@ -1622,14 +1622,14 @@ textarea, input, select, img, pre { max-width: 100%; }
     line-height: 1.3;
 }
 
-.acemate-modal-desc {
+.modal-desc {
     font-family: var(--font);
     font-size: 13px;
     color: var(--ink-secondary);
     line-height: 1.52;
 }
 
-.acemate-modal-meta-box {
+.modal-meta-box {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -1644,34 +1644,34 @@ textarea, input, select, img, pre { max-width: 100%; }
     line-height: 1.35;
 }
 
-.theme-dark .acemate-modal-meta-box {
+.theme-dark .modal-meta-box {
     background: rgba(255, 255, 255, 0.035);
     border-color: rgba(255, 255, 255, 0.14);
 }
 
-.acemate-modal-meta-box svg {
+.modal-meta-box svg {
     color: var(--poster-orange);
     flex-shrink: 0;
 }
 
-.acemate-modal-meta-box.danger-meta {
+.modal-meta-box.danger-meta {
     background: rgba(220, 38, 38, 0.045);
     border-color: rgba(220, 38, 38, 0.26);
     color: var(--ink-primary);
 }
 
-.acemate-modal-meta-box.danger-meta svg {
+.modal-meta-box.danger-meta svg {
     color: var(--poster-red);
 }
 
-.acemate-modal-input-wrap {
+.modal-input-wrap {
     display: flex;
     flex-direction: column;
     gap: 6px;
     margin-top: 2px;
 }
 
-.acemate-modal-input-label {
+.modal-input-label {
     font-family: var(--font-mono);
     font-size: 10.5px;
     font-weight: 700;
@@ -1680,7 +1680,7 @@ textarea, input, select, img, pre { max-width: 100%; }
     text-transform: uppercase;
 }
 
-.acemate-modal-input {
+.modal-input {
     width: 100%;
     padding: 9px 12px !important;
     border-radius: 8px !important;
@@ -1692,12 +1692,12 @@ textarea, input, select, img, pre { max-width: 100%; }
     transition: border-color 0.18s ease, box-shadow 0.18s ease !important;
 }
 
-.acemate-modal-input:focus {
+.modal-input:focus {
     border-color: var(--poster-orange) !important;
     box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.15) !important;
 }
 
-.acemate-modal-footer {
+.modal-footer {
     display: flex;
     align-items: center;
     justify-content: flex-end;
@@ -1707,12 +1707,12 @@ textarea, input, select, img, pre { max-width: 100%; }
     border-top: 1.5px dashed var(--border-main);
 }
 
-.theme-dark .acemate-modal-footer {
+.theme-dark .modal-footer {
     background: rgba(0, 0, 0, 0.25);
     border-top-color: rgba(255, 255, 255, 0.1);
 }
 
-.acemate-modal-btn {
+.modal-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1729,36 +1729,36 @@ textarea, input, select, img, pre { max-width: 100%; }
     outline: none;
 }
 
-.acemate-modal-btn:focus-visible {
+.modal-btn:focus-visible {
     box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.35);
 }
 
-.acemate-modal-btn:active {
+.modal-btn:active {
     transform: scale(0.97);
 }
 
-.acemate-modal-btn-cancel {
+.modal-btn-cancel {
     background: var(--bg-card);
     color: var(--ink-primary);
     border: 1.5px solid var(--border-main);
 }
 
-.theme-dark .acemate-modal-btn-cancel {
+.theme-dark .modal-btn-cancel {
     background: rgba(255, 255, 255, 0.05);
     border-color: rgba(255, 255, 255, 0.14);
 }
 
-.acemate-modal-btn-cancel:hover {
+.modal-btn-cancel:hover {
     background: var(--bg-main);
     border-color: var(--ink-muted);
 }
 
-.theme-dark .acemate-modal-btn-cancel:hover {
+.theme-dark .modal-btn-cancel:hover {
     background: rgba(255, 255, 255, 0.1);
     border-color: rgba(255, 255, 255, 0.28);
 }
 
-.acemate-modal-kbd {
+.modal-kbd {
     font-family: var(--font-mono);
     font-size: 10px;
     font-weight: 600;
@@ -1771,13 +1771,13 @@ textarea, input, select, img, pre { max-width: 100%; }
     box-shadow: none;
 }
 
-.acemate-modal-btn-confirm {
+.modal-btn-confirm {
     color: #ffffff;
     font-weight: 700;
     border: 1px solid transparent;
 }
 
-.acemate-modal-btn-confirm.danger {
+.modal-btn-confirm.danger {
     background: linear-gradient(180deg, #e11d48 0%, #dc2626 100%);
     border-color: #b91c1c;
     box-shadow:
@@ -1785,7 +1785,7 @@ textarea, input, select, img, pre { max-width: 100%; }
         inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
-.acemate-modal-btn-confirm.danger:hover {
+.modal-btn-confirm.danger:hover {
     background: linear-gradient(180deg, #be123c 0%, #b91c1c 100%);
     transform: translateY(-1px);
     box-shadow:
@@ -1793,7 +1793,7 @@ textarea, input, select, img, pre { max-width: 100%; }
         inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
-.acemate-modal-btn-confirm.warning {
+.modal-btn-confirm.warning {
     background: linear-gradient(180deg, #f97316 0%, #ea580c 100%);
     border-color: #c2410c;
     box-shadow:
@@ -1801,7 +1801,7 @@ textarea, input, select, img, pre { max-width: 100%; }
         inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
-.acemate-modal-btn-confirm.warning:hover {
+.modal-btn-confirm.warning:hover {
     background: linear-gradient(180deg, #ea580c 0%, #c2410c 100%);
     transform: translateY(-1px);
     box-shadow:
@@ -1809,7 +1809,7 @@ textarea, input, select, img, pre { max-width: 100%; }
         inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
-.acemate-modal-btn-confirm.primary {
+.modal-btn-confirm.primary {
     background: var(--poster-orange);
     border-color: rgba(0, 0, 0, 0.12);
     box-shadow:
@@ -1817,15 +1817,15 @@ textarea, input, select, img, pre { max-width: 100%; }
         inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
-.acemate-modal-btn-confirm.primary:hover {
+.modal-btn-confirm.primary:hover {
     transform: translateY(-1px);
     filter: brightness(1.06);
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .acemate-modal-backdrop,
-    .acemate-modal-card,
-    .acemate-modal-btn {
+    .modal-backdrop,
+    .modal-card,
+    .modal-btn {
         transition: none !important;
     }
 }
@@ -1834,7 +1834,7 @@ textarea, input, select, img, pre { max-width: 100%; }
 .theme-dark .history-session.expanded .history-toggle-circle,
 .theme-dark .history-copy:hover,
 .theme-dark .chat-expand-btn:hover:not(:disabled),
-.theme-dark .acemate-modal-btn-confirm.primary {
+.theme-dark .modal-btn-confirm.primary {
     color: var(--on-accent);
 }
 
