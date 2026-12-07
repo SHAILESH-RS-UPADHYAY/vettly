@@ -33,16 +33,6 @@ async def delete_history(session_id: str):
     return JSONResponse(status_code=404, content={"error": "Session not found"})
 
 
-@router.delete("/api/history")
-async def clear_history():
-    """Soft delete all interview sessions into the Recycle Bin."""
-    all_sessions = history_store.get_all()
-    for s in all_sessions:
-        recycle_bin_store.trash_session(s)
-    history_store.clear()
-    return {"status": "success", "message": f"Moved {len(all_sessions)} sessions to Recycle Bin"}
-
-
 # ─── Recycle Bin Endpoints ─────────────────────────────────────
 
 
