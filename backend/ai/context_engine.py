@@ -177,6 +177,18 @@ class ContextEngine:
         """Get all custom context entries."""
         return [{"title": c["title"], "preview": c["content"][:100]} for c in self._custom]
 
+    def get_custom_context(self, title: str) -> str:
+        """The full text of one custom entry, or "" when there is none."""
+        return next((c["content"] for c in self._custom if c.get("title") == title), "")
+
+    @property
+    def resume_file(self) -> Optional[str]:
+        return self._resume.get("file_name")
+
+    @property
+    def github(self) -> dict:
+        return self._github
+
     def get_resume_extract(self) -> dict:
         """
         Get parsed resume data in structured format for auto-fill.
@@ -205,15 +217,6 @@ class ContextEngine:
     def has_github(self) -> bool:
         return bool(self._github)
 
-    def clear(self) -> None:
-        """Clear all context."""
-        self._resume = {}
-        self._github = {}
-        self._custom = []
-        self._structured = {}
-        self._assignment = {}
-        self._save()
-        logger.info("All context cleared")
 
     def load_context(self) -> None:
         """Load this user's saved context."""

@@ -25,6 +25,7 @@ from pathlib import Path  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # the backend modules sit one folder up
 import users  # noqa: E402
 import main  # noqa: E402
+import state  # noqa: E402
 from ai import utils as ai_utils  # noqa: E402
 
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -67,8 +68,8 @@ async def fake_validated(**k):
 
 
 ai_utils.generate_multi_provider_completion = fake_ai
-main.qa_generator.generate_single_question = fake_question
-main.answer_validator.generate_validated_answer = fake_validated
+state.qa_generator.generate_single_question = fake_question
+state.answer_validator.generate_validated_answer = fake_validated
 client = TestClient(main.app)
 A, B = auth("user_a"), auth("user_b")
 

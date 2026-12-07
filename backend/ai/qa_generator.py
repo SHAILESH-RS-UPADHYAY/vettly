@@ -146,7 +146,7 @@ Generate exactly 1 {category} question with answer. Return ONLY a single JSON ob
                 result = json.loads(content)
 
             if isinstance(result, dict) and result.get("question"):
-                logger.info(f"✅ Single question generated [{category}]: {result['question'][:70]}...")
+                logger.info(f"Single question generated [{category}]: {result['question'][:70]}...")
                 return result
             return None
 

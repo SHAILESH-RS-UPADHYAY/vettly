@@ -25,6 +25,7 @@ from pathlib import Path  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # the backend modules sit one folder up
 import users  # noqa: E402
 import main  # noqa: E402
+import state  # noqa: E402
 from ai import utils as ai_utils  # noqa: E402
 
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -66,10 +67,10 @@ async def fake_validated(**k):
     return {"answer": "I check the handover notes, see the sickest first, then plan the round."}
 
 
-saved = (ai_utils.generate_multi_provider_completion, main.qa_generator.generate_single_question, main.answer_validator.generate_validated_answer)
+saved = (ai_utils.generate_multi_provider_completion, state.qa_generator.generate_single_question, state.answer_validator.generate_validated_answer)
 ai_utils.generate_multi_provider_completion = fake_ai
-main.qa_generator.generate_single_question = fake_question
-main.answer_validator.generate_validated_answer = fake_validated
+state.qa_generator.generate_single_question = fake_question
+state.answer_validator.generate_validated_answer = fake_validated
 client = TestClient(main.app)
 N, T, E = auth("user_nurse"), auth("user_tech"), auth("user_empty")
 
@@ -114,5 +115,5 @@ assert "Target roles (prepare for any of these): Staff nurse, ICU; Pharmacist; M
 r = client.post("/api/profile", json={"role": "Staff nurse, ward"}, headers=N).json()
 assert r["roles"] == ["Staff nurse, ward"] and r["role"] == "Staff nurse, ward", r
 
-ai_utils.generate_multi_provider_completion, main.qa_generator.generate_single_question, main.answer_validator.generate_validated_answer = saved
+ai_utils.generate_multi_provider_completion, state.qa_generator.generate_single_question, state.answer_validator.generate_validated_answer = saved
 print("fields check passed")

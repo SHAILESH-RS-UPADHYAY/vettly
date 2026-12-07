@@ -45,7 +45,7 @@ class HistoryStore:
                 if str(s.get("id")) == str(session_id):
                     self._sessions[idx] = entry
                     self.save()
-                    logger.info(f"📦 Session {session_id} updated: {entry['round_count']} entries")
+                    logger.info(f"Session {session_id} updated: {entry['round_count']} entries")
                     return entry
 
         # 2. Content-based deduplication:
@@ -61,7 +61,7 @@ class HistoryStore:
                 s = self._sessions[idx]
                 s_keys = [_entry_key(e) for e in s.get("entries", [])]
                 if incoming_keys == s_keys:
-                    logger.info(f"🛡️ Deduplicated session matching content of existing session {s.get('id')}")
+                    logger.info(f"Deduplicated session matching content of existing session {s.get('id')}")
                     s["entries"] = entries
                     s["round_count"] = len(entries)
                     if session.get("timestamp"):
@@ -72,7 +72,7 @@ class HistoryStore:
         # Otherwise add as new
         self._sessions.append(entry)
         self.save()
-        logger.info(f"📦 Session {entry['id']} created: {entry['round_count']} entries")
+        logger.info(f"Session {entry['id']} created: {entry['round_count']} entries")
         return entry
 
     def get_all(self) -> list[dict]:
@@ -93,7 +93,7 @@ class HistoryStore:
         self._sessions = [s for s in self._sessions if str(s.get("id")) != str(session_id)]
         if len(self._sessions) < before:
             self.save()
-            logger.info(f"🗑️ Session {session_id} deleted")
+            logger.info(f"Session {session_id} deleted")
             return True
         return False
 
@@ -101,7 +101,7 @@ class HistoryStore:
         """Clear all history."""
         self._sessions = []
         self.save()
-        logger.info("🗑️ All history cleared")
+        logger.info("All history cleared")
 
     @property
     def count(self) -> int:
@@ -130,7 +130,7 @@ class AboutMeStore:
         """Set about-me data. Expected keys: intro, facts, tell_me_about_yourself"""
         self._data = data
         self.save()
-        logger.info(f"👤 About-me data updated: {list(data.keys())}")
+        logger.info(f"About-me data updated: {list(data.keys())}")
 
     def get_data(self) -> dict:
         """Get about-me data."""
@@ -241,7 +241,7 @@ class ChatHistoryStore:
     def clear(self) -> None:
         self._open()["messages"] = []
         self.save()
-        logger.info("🗑️ Chat chapter cleared")
+        logger.info("Chat chapter cleared")
 
     # ── chapters ──
     def chapters(self) -> dict:

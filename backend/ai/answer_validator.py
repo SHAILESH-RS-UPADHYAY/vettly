@@ -111,7 +111,7 @@ class AnswerValidator:
 
             logger.info(
                 f"  Iteration {iteration}/{max_iters}: "
-                f"score={score:.1f}/10 {'✅ PASS' if passes else '❌ FAIL'}"
+                f"score={score:.1f}/10 {'pass' if passes else 'fail'}"
             )
 
             # Log individual dimension scores for analysis
@@ -129,7 +129,7 @@ class AnswerValidator:
 
             # If it passes, we're done
             if passes or score >= passing_score:
-                logger.info(f"  ✅ Answer validated after {iteration} iteration(s)")
+                logger.info(f"Answer validated after {iteration} iteration(s)")
                 return {
                     "answer": answer,
                     "score": score,
@@ -163,7 +163,7 @@ class AnswerValidator:
 
         # Return the best answer we got
         logger.info(
-            f"  ⚠️ Max iterations reached. Best score: {best_score:.1f}/10"
+            f"Max iterations reached. Best score: {best_score:.1f}/10"
         )
         return {
             "answer": best_answer,
@@ -274,7 +274,7 @@ class AnswerValidator:
                 max_tokens=config.ANSWER_MAX_TOKENS,
                 temperature=0.7,
             )
-            logger.info(f"  📝 Answer rewritten ({len(rewritten)} chars)")
+            logger.info(f"Answer rewritten ({len(rewritten)} chars)")
             return rewritten
 
         except Exception as e:
