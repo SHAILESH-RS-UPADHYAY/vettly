@@ -1,7 +1,5 @@
 """
-Q&A Cache — Persistent Storage for Validated Interview Q&A Pairs
-Stores pre-generated, humanization-validated Q&A pairs on disk.
-Loaded at startup for instant retrieval during live interviews.
+Q&A Cache: the Prep Studio question bank, one list of question and answer pairs per user.
 """
 
 import logging
@@ -13,27 +11,13 @@ import users
 
 logger = logging.getLogger("vettly.context.qa_cache")
 
-_GENERATION: dict[str, dict] = {}   # bulk generation progress, by user
-
 
 class QACache:
-    """
-    Stores validated Q&A pairs as JSON on disk.
-    Each entry: question, answer, category, keywords, score, validated_at.
-    """
+    """Each entry: question, answer, category, keywords, difficulty, score, validated_at (and subject, user_rating)."""
 
     def __init__(self, user: Optional[str] = None):
         self._user = user or users.user_id()
         self._entries: list[dict] = []
-        # a bulk run outlives the request that started it, so its progress is kept per user, not per instance
-        self._generation_status = _GENERATION.setdefault(self._user, {
-            "running": False,
-            "total": 0,
-            "completed": 0,
-            "failed": 0,
-            "started_at": None,
-            "finished_at": None,
-        })
         self.load()
 
     def load(self) -> None:
@@ -81,7 +65,6 @@ class QACache:
         """Get all cached Q&A pairs."""
         return self._entries
 
-
     def update_entry(self, index: int, **kwargs) -> None:
         """Update fields of a specific Q&A entry by index.
         
@@ -90,27 +73,9 @@ class QACache:
         if 0 <= index < len(self._entries):
             self._entries[index].update(kwargs)
             self._entries[index]["last_modified"] = datetime.now().isoformat()
-            logger.info(f"📝 Updated Q&A #{index}: {list(kwargs.keys())}")
+            logger.info(f"Updated Q&A #{index}: {list(kwargs.keys())}")
         else:
             logger.warning(f"Invalid Q&A index: {index}")
-
-    def clear(self) -> None:
-        """Clear all cached Q&A pairs."""
-        self._entries = []
-        self.save()
-        logger.info("🗑️ Q&A cache cleared")
-
-    @property
-    def count(self) -> int:
-        return len(self._entries)
-
-    @property
-    def status(self) -> dict:
-        return {
-            **self._generation_status,
-            "cached_count": len(self._entries),
-        }
-
 
     def get_stats(self) -> dict:
         """Get statistics about the cached Q&A pairs."""

@@ -100,7 +100,8 @@ class PerUser:
     def __init__(self, factory):
         object.__setattr__(self, "_factory", factory)
 
-    def _target(self):
+    def instance(self):
+        """This request's own store (hold on to it past the request, e.g. in a streamed answer)."""
         cache = _stores.get()
         if cache is None:   # outside a request (startup, scripts)
             cache = {}
@@ -111,7 +112,7 @@ class PerUser:
         return cache[key]
 
     def __getattr__(self, name):
-        return getattr(self._target(), name)
+        return getattr(self.instance(), name)
 
     def __setattr__(self, name, value):
-        setattr(self._target(), name, value)
+        setattr(self.instance(), name, value)

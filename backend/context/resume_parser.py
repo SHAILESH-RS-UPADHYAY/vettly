@@ -101,7 +101,7 @@ class ResumeParser:
         found_critical = [s for s in critical_sections if sections.get(s)]
         if not found_critical:
             logger.warning(
-                "⚠️ No structured sections detected (experience/skills/projects). "
+                "No structured sections detected (experience/skills/projects). "
                 "The raw_text will be used as fallback in context engine. "
                 "This usually happens with LaTeX-generated PDFs with non-standard headers."
             )
