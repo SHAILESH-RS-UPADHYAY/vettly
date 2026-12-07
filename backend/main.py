@@ -26,7 +26,9 @@ for stream in (sys.stdout, sys.stderr):
     if hasattr(stream, "reconfigure"):
         stream.reconfigure(encoding="utf-8", errors="replace")
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s │ %(name)-20s │ %(levelname)-7s │ %(message)s", datefmt="%H:%M:%S")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s │ %(name)-20s │ %(levelname)-7s │ %(message)s", datefmt="%H:%M:%S"
+)
 logger = logging.getLogger("vettly")
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -36,12 +38,18 @@ WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 async def lifespan(app: FastAPI):
     for problem in config.validate_config():
         logger.warning(problem)
-    storage = ("Postgres" if config.DATABASE_URL else "local files") if users.auth_enabled() else "local files, single user"
-    logger.info(f"Vettly is up at http://{config.HOST}:{config.PORT} (AI: {config.get_active_llm_provider()}, data: {storage})")
+    storage = (
+        ("Postgres" if config.DATABASE_URL else "local files") if users.auth_enabled() else "local files, single user"
+    )
+    logger.info(
+        f"Vettly is up at http://{config.HOST}:{config.PORT} (AI: {config.get_active_llm_provider()}, data: {storage})"
+    )
     yield
 
 
-app = FastAPI(title="Vettly", description="Interview prep and a live copilot for every field", version="1.0.0", lifespan=lifespan)
+app = FastAPI(
+    title="Vettly", description="Interview prep and a live copilot for every field", version="1.0.0", lifespan=lifespan
+)
 
 # Cross-site callers are allowed only from ALLOWED_ORIGINS (any, when unset). Sign-in travels as a bearer token,
 # never a cookie, so no credentials are ever shared cross-site.
@@ -64,7 +72,7 @@ async def who_is_asking(request: Request, call_next):
     users.begin_request()
     allowance.own_keys.set(None)
     allowance.own_custom.set(None)
-    shared_left = None   # free answers left today, when this answer runs on Vettly's shared keys
+    shared_left = None  # free answers left today, when this answer runs on Vettly's shared keys
     if request.method != "OPTIONS" and users.is_protected(request.url.path):
         try:
             users.authenticate(request.headers.get("authorization", ""))
@@ -75,14 +83,14 @@ async def who_is_asking(request: Request, call_next):
         except allowance.LimitReached as e:
             return JSONResponse(status_code=429, content={"detail": str(e)})
     response = await call_next(request)
-    if shared_left is not None:   # the page counts these and now and then suggests the user's own free key
+    if shared_left is not None:  # the page counts these and now and then suggests the user's own free key
         response.headers["X-Vettly-Free-Left"] = str(shared_left)
     # browser hardening: no MIME sniffing, no framing by other sites, no full URLs leaked to other origins
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     if users.is_protected(request.url.path):
-        response.headers.setdefault("Cache-Control", "no-store")   # personal data never sits in shared caches
+        response.headers.setdefault("Cache-Control", "no-store")  # personal data never sits in shared caches
     return response
 
 

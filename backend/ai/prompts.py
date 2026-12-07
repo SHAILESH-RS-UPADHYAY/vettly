@@ -288,5 +288,3 @@ Rewrite the answer applying the user's instruction. Return ONLY the new answer t
 
 
 # ─── Detailed Answer Prompts (Expand View) ───────────────────
-
-

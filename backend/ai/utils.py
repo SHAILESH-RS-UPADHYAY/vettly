@@ -6,6 +6,7 @@ import logging
 from typing import AsyncIterator, Optional
 
 import httpx
+
 import config
 
 logger = logging.getLogger("vettly.ai.utils")
@@ -16,6 +17,7 @@ async def call_groq_with_retry(client, func, *args, max_retries=7, initial_delay
     Call a Groq API function with retries and exponential backoff on RateLimitError (429).
     """
     import groq
+
     delay = initial_delay
     for attempt in range(1, max_retries + 1):
         try:
@@ -25,7 +27,9 @@ async def call_groq_with_retry(client, func, *args, max_retries=7, initial_delay
                 logger.error(f"Groq Rate Limit exceeded after {max_retries} attempts.")
                 raise e
             wait_time = delay * (2 ** (attempt - 1))
-            logger.warning(f"Groq Rate Limit (429) hit. Retrying in {wait_time:.1f}s (attempt {attempt}/{max_retries})...")
+            logger.warning(
+                f"Groq Rate Limit (429) hit. Retrying in {wait_time:.1f}s (attempt {attempt}/{max_retries})..."
+            )
             await asyncio.sleep(wait_time)
         except Exception as e:
             err_str = str(e).lower()
@@ -34,7 +38,9 @@ async def call_groq_with_retry(client, func, *args, max_retries=7, initial_delay
                     logger.error(f"Groq Rate Limit exceeded after {max_retries} attempts.")
                     raise e
                 wait_time = delay * (2 ** (attempt - 1))
-                logger.warning(f"Groq Rate Limit (429) detected in error. Retrying in {wait_time:.1f}s (attempt {attempt}/{max_retries})...")
+                logger.warning(
+                    f"Groq Rate Limit (429) detected in error. Retrying in {wait_time:.1f}s (attempt {attempt}/{max_retries})..."
+                )
                 await asyncio.sleep(wait_time)
             else:
                 raise e
@@ -45,6 +51,7 @@ async def call_openai_with_retry(client, func, *args, max_retries=7, initial_del
     Call an OpenAI API function with retries and exponential backoff on RateLimitError (429).
     """
     import openai
+
     delay = initial_delay
     for attempt in range(1, max_retries + 1):
         try:
@@ -54,7 +61,9 @@ async def call_openai_with_retry(client, func, *args, max_retries=7, initial_del
                 logger.error(f"OpenAI Rate Limit exceeded after {max_retries} attempts.")
                 raise e
             wait_time = delay * (2 ** (attempt - 1))
-            logger.warning(f"OpenAI Rate Limit (429) hit. Retrying in {wait_time:.1f}s (attempt {attempt}/{max_retries})...")
+            logger.warning(
+                f"OpenAI Rate Limit (429) hit. Retrying in {wait_time:.1f}s (attempt {attempt}/{max_retries})..."
+            )
             await asyncio.sleep(wait_time)
         except Exception as e:
             err_str = str(e).lower()
@@ -63,7 +72,9 @@ async def call_openai_with_retry(client, func, *args, max_retries=7, initial_del
                     logger.error(f"OpenAI Rate Limit exceeded after {max_retries} attempts.")
                     raise e
                 wait_time = delay * (2 ** (attempt - 1))
-                logger.warning(f"OpenAI Rate Limit (429) detected in error. Retrying in {wait_time:.1f}s (attempt {attempt}/{max_retries})...")
+                logger.warning(
+                    f"OpenAI Rate Limit (429) detected in error. Retrying in {wait_time:.1f}s (attempt {attempt}/{max_retries})..."
+                )
                 await asyncio.sleep(wait_time)
             else:
                 raise e
@@ -141,7 +152,12 @@ prefer_fast: contextvars.ContextVar = contextvars.ContextVar("vettly_prefer_fast
 
 # Free tiers first: Gemini and Groq cost the user nothing, Claude and OpenAI need paid credits
 PROVIDER_ORDER = ("gemini", "groq", "claude", "openai")
-PROVIDER_KEYS = {"gemini": "GEMINI_API_KEY", "groq": "GROQ_API_KEY", "claude": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY"}
+PROVIDER_KEYS = {
+    "gemini": "GEMINI_API_KEY",
+    "groq": "GROQ_API_KEY",
+    "claude": "ANTHROPIC_API_KEY",
+    "openai": "OPENAI_API_KEY",
+}
 PROVIDER_LABELS = {"gemini": "Gemini", "groq": "Groq", "claude": "Claude", "openai": "OpenAI"}
 
 
@@ -152,8 +168,11 @@ def _usable(attr: str) -> bool:
 
 async def _via_claude(system_prompt, user_prompt, history, max_tokens, temperature, json_mode):
     return await call_claude_messages(
-        system_prompt=system_prompt, user_prompt=user_prompt, history=history,
-        max_tokens=max_tokens, temperature=temperature,
+        system_prompt=system_prompt,
+        user_prompt=user_prompt,
+        history=history,
+        max_tokens=max_tokens,
+        temperature=temperature,
     )
 
 
@@ -161,10 +180,18 @@ async def _via_gemini(system_prompt, user_prompt, history, max_tokens, temperatu
     """GEMINI_MODEL, then GEMINI_FAST_MODEL, then other free-tier models: a busy one (503) just moves on."""
     primary_gemini = getattr(config, "GEMINI_MODEL", "gemini-3.6-flash")
     fast_gemini = getattr(config, "GEMINI_FAST_MODEL", "gemini-3.1-flash-lite")
-    if prefer_fast.get():   # short lists and labels: the light model answers in a fraction of the time
+    if prefer_fast.get():  # short lists and labels: the light model answers in a fraction of the time
         primary_gemini, fast_gemini = fast_gemini, primary_gemini
     candidate_models = []
-    for m in [primary_gemini, fast_gemini, "gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemini-flash-lite-latest"]:
+    for m in [
+        primary_gemini,
+        fast_gemini,
+        "gemini-3.6-flash",
+        "gemini-3.8-flash",
+        "gemini-3.1-flash-lite",
+        "gemini-3-flash-preview",
+        "gemini-flash-lite-latest",
+    ]:
         if m and m not in candidate_models:
             candidate_models.append(m)
 
@@ -195,7 +222,10 @@ async def _via_gemini(system_prompt, user_prompt, history, max_tokens, temperatu
                 # the key travels in a header, never in the URL, so it can't end up in logs
                 resp = await client.post(url, json=payload, headers={"x-goog-api-key": config.GEMINI_API_KEY})
                 if resp.status_code == 400 and "thinkingConfig" in gen_config:
-                    plain = {**payload, "generationConfig": {k: v for k, v in gen_config.items() if k != "thinkingConfig"}}
+                    plain = {
+                        **payload,
+                        "generationConfig": {k: v for k, v in gen_config.items() if k != "thinkingConfig"},
+                    }
                     resp = await client.post(url, json=plain, headers={"x-goog-api-key": config.GEMINI_API_KEY})
                 if resp.status_code == 200:
                     candidates = resp.json().get("candidates", [])
@@ -207,7 +237,9 @@ async def _via_gemini(system_prompt, user_prompt, history, max_tokens, temperatu
                         out = "\n".join(text_chunks).strip()
                         if out:
                             return out
-                logger.warning(f"Gemini model '{clean_model}' returned HTTP {resp.status_code}: {resp.text[:200]}; trying next model...")
+                logger.warning(
+                    f"Gemini model '{clean_model}' returned HTTP {resp.status_code}: {resp.text[:200]}; trying next model..."
+                )
             except Exception as e:
                 logger.warning(f"Gemini model '{clean_model}' error ({type(e).__name__}); trying next model...")
     return None
@@ -215,14 +247,19 @@ async def _via_gemini(system_prompt, user_prompt, history, max_tokens, temperatu
 
 async def _via_openai(system_prompt, user_prompt, history, max_tokens, temperature, json_mode):
     from openai import AsyncOpenAI
+
     client = AsyncOpenAI(api_key=config.OPENAI_API_KEY)
     messages = [{"role": "system", "content": system_prompt}]
     for msg in (history or [])[-10:]:
         messages.append({"role": msg.get("role", "user"), "content": msg.get("content", "")})
     messages.append({"role": "user", "content": user_prompt})
     res = await call_openai_with_retry(
-        client, client.chat.completions.create, model=getattr(config, "OPENAI_MODEL", "gpt-4o-mini"),
-        messages=messages, max_tokens=max_tokens, temperature=temperature,
+        client,
+        client.chat.completions.create,
+        model=getattr(config, "OPENAI_MODEL", "gpt-4o-mini"),
+        messages=messages,
+        max_tokens=max_tokens,
+        temperature=temperature,
     )
     return res.choices[0].message.content.strip()
 
@@ -231,12 +268,14 @@ async def _via_openai(system_prompt, user_prompt, history, max_tokens, temperatu
 def _groq_client(key: str, retries: int):
     """One client per key, kept: building one costs ~100 ms of CPU and a fresh TLS handshake on every answer."""
     from groq import AsyncGroq
+
     return AsyncGroq(api_key=key, max_retries=retries)
 
 
 async def _via_groq(system_prompt, user_prompt, history, max_tokens, temperature, json_mode):
     from allowance import own_keys
-    pooled = own_keys.get() is None   # the server's pool: a busy key hands over to the next one instead of waiting
+
+    pooled = own_keys.get() is None  # the server's pool: a busy key hands over to the next one instead of waiting
     client = _groq_client(config.GROQ_API_KEY, 0 if pooled else 2)
     # keep system + user prompt within Groq's free-tier token budget
     messages = [{"role": "system", "content": system_prompt[:14000]}]
@@ -244,8 +283,13 @@ async def _via_groq(system_prompt, user_prompt, history, max_tokens, temperature
         messages.append({"role": msg.get("role", "user"), "content": msg.get("content", "")})
     messages.append({"role": "user", "content": user_prompt[:14000]})
     res = await call_groq_with_retry(
-        client, client.chat.completions.create, max_retries=1 if pooled else 7, model=getattr(config, "GROQ_MODEL", "llama-3.3-70b-versatile"),
-        messages=messages, max_tokens=min(max_tokens, 4000), temperature=temperature,
+        client,
+        client.chat.completions.create,
+        max_retries=1 if pooled else 7,
+        model=getattr(config, "GROQ_MODEL", "llama-3.3-70b-versatile"),
+        messages=messages,
+        max_tokens=min(max_tokens, 4000),
+        temperature=temperature,
     )
     return res.choices[0].message.content.strip()
 
@@ -254,6 +298,7 @@ async def _via_custom(system_prompt, user_prompt, history, max_tokens, temperatu
     """The user's own OpenAI-compatible provider (OpenRouter, Together, DeepSeek, Mistral…), from Settings → Key Ring.
     Its host is checked again before every call, and redirects are never followed."""
     from allowance import own_custom, public_host
+
     c = own_custom.get()
     if not c or not await public_host(c["base_url"]):
         return None
@@ -262,13 +307,22 @@ async def _via_custom(system_prompt, user_prompt, history, max_tokens, temperatu
         messages.append({"role": msg.get("role", "user"), "content": msg.get("content", "")})
     messages.append({"role": "user", "content": user_prompt})
     async with httpx.AsyncClient(timeout=60.0, follow_redirects=False) as client:
-        resp = await client.post(f"{c['base_url']}/chat/completions", headers={"Authorization": f"Bearer {c['key']}", "X-Title": "Vettly"},
-                                 json={"model": c["model"], "messages": messages, "max_tokens": max_tokens, "temperature": temperature})
+        resp = await client.post(
+            f"{c['base_url']}/chat/completions",
+            headers={"Authorization": f"Bearer {c['key']}", "X-Title": "Vettly"},
+            json={"model": c["model"], "messages": messages, "max_tokens": max_tokens, "temperature": temperature},
+        )
         resp.raise_for_status()
         return (resp.json()["choices"][0]["message"].get("content") or "").strip()
 
 
-_CALLERS = {"gemini": _via_gemini, "groq": _via_groq, "claude": _via_claude, "openai": _via_openai, "custom": _via_custom}
+_CALLERS = {
+    "gemini": _via_gemini,
+    "groq": _via_groq,
+    "claude": _via_claude,
+    "openai": _via_openai,
+    "custom": _via_custom,
+}
 
 
 async def generate_multi_provider_completion(
@@ -286,18 +340,23 @@ async def generate_multi_provider_completion(
     hands over to the next.
     """
     from allowance import own_custom
-    custom = own_custom.get()   # the user's own provider: first or last, as they chose
+
+    custom = own_custom.get()  # the user's own provider: first or last, as they chose
     order = [(s, n) for s in range(config.pool_size()) for n in PROVIDER_ORDER]
     if custom:
         order = [(0, "custom"), *order] if custom.get("first") else [*order, (0, "custom")]
-    attempted: list[str] = []   # providers that had a key, so a failure is not reported as a missing key
+    attempted: list[str] = []  # providers that had a key, so a failure is not reported as a missing key
     prefer_fast.set(fast)
     for slot, name in order:
         token = config.pool_slot.set(slot)
         try:
             if name != "custom" and not _usable(PROVIDER_KEYS[name]):
                 continue
-            label = custom.get("label", "Your provider") if name == "custom" else PROVIDER_LABELS[name] + (f" {slot + 1}" if slot else "")
+            label = (
+                custom.get("label", "Your provider")
+                if name == "custom"
+                else PROVIDER_LABELS[name] + (f" {slot + 1}" if slot else "")
+            )
             attempted.append(label)
             out = await _CALLERS[name](system_prompt, user_prompt, history, max_tokens, temperature, json_mode)
             if out:
@@ -312,9 +371,7 @@ async def generate_multi_provider_completion(
             f"The AI service is busy or over its quota right now ({', '.join(attempted)} tried). "
             "Try again in a minute, or add a key for another provider."
         )
-    raise RuntimeError(
-        "No AI key yet. Add a free Gemini or Groq key in Settings → Key Ring to get answers."
-    )
+    raise RuntimeError("No AI key yet. Add a free Gemini or Groq key in Settings → Key Ring to get answers.")
 
 
 async def stream_gemini_chat(system_prompt: str, history: list[dict]) -> AsyncIterator[str]:
@@ -342,18 +399,24 @@ async def stream_gemini_chat(system_prompt: str, history: list[dict]) -> AsyncIt
     payload = {
         "systemInstruction": {"parts": [{"text": system_prompt}]},
         "contents": contents,
-        "generationConfig": {"thinkingConfig": THINK},   # the first word sooner (see _via_gemini)
+        "generationConfig": {"thinkingConfig": THINK},  # the first word sooner (see _via_gemini)
     }
     models = dict.fromkeys([config.GEMINI_BOT_MODEL, config.GEMINI_MODEL, config.GEMINI_FAST_MODEL])
 
     # Key goes in a header, not the URL: httpx logs request URLs at INFO level
-    async with httpx.AsyncClient(timeout=httpx.Timeout(180.0, connect=15.0), headers={"x-goog-api-key": api_key}) as client:
-        for model, body in [(m, b) for m in models for b in (payload, {k: v for k, v in payload.items() if k != "generationConfig"})]:
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(180.0, connect=15.0), headers={"x-goog-api-key": api_key}
+    ) as client:
+        for model, body in [
+            (m, b) for m in models for b in (payload, {k: v for k, v in payload.items() if k != "generationConfig"})
+        ]:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent"
             async with client.stream("POST", url, params={"alt": "sse"}, json=body) as resp:
                 if resp.status_code != 200:
                     body = (await resp.aread()).decode(errors="ignore")[:200]
-                    logger.warning(f"Gemini model '{model}' returned HTTP {resp.status_code}: {body}; trying next model...")
+                    logger.warning(
+                        f"Gemini model '{model}' returned HTTP {resp.status_code}: {body}; trying next model..."
+                    )
                     continue
                 async for line in resp.aiter_lines():
                     if not line.startswith("data: "):

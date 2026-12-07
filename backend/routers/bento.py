@@ -37,14 +37,24 @@ async def bento_for_field(peek: bool = False, again: bool = False):
     cached = docstore.load(uid, "bento_field", {})
     # everything written today is kept; each visit is handed a different six of them, so the box keeps changing
     # without spending another answer
-    pool = (cached.get("pool") or cached.get("lessons") or []) if cached.get("day") == today and cached.get("for") == made_for else []
+    pool = (
+        (cached.get("pool") or cached.get("lessons") or [])
+        if cached.get("day") == today and cached.get("for") == made_for
+        else []
+    )
     if not again and pool:
         return {"lessons": random.sample(pool, 6) if len(pool) > 6 else pool, "field": field or role}
     if peek:
         return {"lessons": None}
     picked = random.sample(subjects, min(3, len(subjects)))
-    about = (f"\nSubjects to draw from this time (two lessons each where you can): {', '.join(picked)}"
-             f"\nAvoid repeating these earlier titles: {'; '.join(l['en']['title'] for l in pool)[:900]}") if picked else ""
+    about = (
+        (
+            f"\nSubjects to draw from this time (two lessons each where you can): {', '.join(picked)}"
+            f"\nAvoid repeating these earlier titles: {'; '.join(l['en']['title'] for l in pool)[:900]}"
+        )
+        if picked
+        else ""
+    )
     try:
         allowance.begin_ai_call()
         raw = await llm.generate_multi_provider_completion(
@@ -57,9 +67,11 @@ async def bento_for_field(peek: bool = False, again: bool = False):
                 "Use the field's real concepts, standards and situations, at the given level. Simple words."
             ),
             user_prompt=f"Field: {field or 'not given'}\nTarget role: {role or 'any role in this field'}\nLevel: {prof.get('level') or 'any'}\nDate: {today}{about}",
-            max_tokens=3500, temperature=0.7, json_mode=True,
+            max_tokens=3500,
+            temperature=0.7,
+            json_mode=True,
         )
-        items = json.loads(raw[raw.find("{"): raw.rfind("}") + 1])["lessons"]
+        items = json.loads(raw[raw.find("{") : raw.rfind("}") + 1])["lessons"]
     except allowance.LimitReached as e:
         return {"lessons": None, "error": str(e)}
     except Exception as e:
@@ -70,15 +82,24 @@ async def bento_for_field(peek: bool = False, again: bool = False):
         if not isinstance(l, dict) or not l.get("title") or not l.get("body"):
             continue
         nodes = [str(n)[:40] for n in (l.get("diagram") or {}).get("nodes", [])][:5]
-        lessons.append({
-            "id": f"f{len(pool) + i}-" + "".join(ch for ch in str(l.get("id", "")).lower() if ch.isalnum() or ch == "-")[:40],
-            "track": "fresh", "keys": [str(k).lower()[:30] for k in l.get("keys", [])][:6],
-            "diagram": {"type": "flow", "nodes": nodes} if len(nodes) >= 3 else None,
-            "en": {k: (l.get(k) if k == "follow" else str(l.get(k, ""))[:900]) for k in ("title", "hook", "body", "analogy", "q", "a", "follow")},
-        })
+        lessons.append(
+            {
+                "id": f"f{len(pool) + i}-"
+                + "".join(ch for ch in str(l.get("id", "")).lower() if ch.isalnum() or ch == "-")[:40],
+                "track": "fresh",
+                "keys": [str(k).lower()[:30] for k in l.get("keys", [])][:6],
+                "diagram": {"type": "flow", "nodes": nodes} if len(nodes) >= 3 else None,
+                "en": {
+                    k: (l.get(k) if k == "follow" else str(l.get(k, ""))[:900])
+                    for k in ("title", "hook", "body", "analogy", "q", "a", "follow")
+                },
+            }
+        )
     if not lessons:
         return {"lessons": None}
-    docstore.save(uid, "bento_field", {"day": today, "for": made_for, "lessons": lessons, "pool": (pool + lessons)[-30:]})
+    docstore.save(
+        uid, "bento_field", {"day": today, "for": made_for, "lessons": lessons, "pool": (pool + lessons)[-30:]}
+    )
     return {"lessons": lessons, "field": field or role}
 
 
@@ -99,8 +120,10 @@ def _bento_topics(uid):
 
 def _bento_profile_line():
     prof = profile_store.get()
-    return (f"Field: {prof.get('field') or 'not given'}\nTarget role: {prof.get('role') or 'any role'}\n"
-            f"Level: {prof.get('level') or 'any'}")
+    return (
+        f"Field: {prof.get('field') or 'not given'}\nTarget role: {prof.get('role') or 'any role'}\n"
+        f"Level: {prof.get('level') or 'any'}"
+    )
 
 
 @router.get("/api/bento/topics")
@@ -123,7 +146,10 @@ async def bento_add_topic(req: BentoTopicRequest):
     if have:
         return {"topic": have}
     if len(topics) >= BENTO_TOPICS_MAX:
-        return JSONResponse(status_code=400, content={"error": f"You can keep {BENTO_TOPICS_MAX} topics of your own. Remove one to add {name}."})
+        return JSONResponse(
+            status_code=400,
+            content={"error": f"You can keep {BENTO_TOPICS_MAX} topics of your own. Remove one to add {name}."},
+        )
     try:
         allowance.begin_ai_call()
         raw = await llm.generate_multi_provider_completion(
@@ -133,31 +159,44 @@ async def bento_add_topic(req: BentoTopicRequest):
                 f"with exactly {BENTO_TOPIC_SIZE} lessons, from the basics to what interviewers ask most. No two alike. Simple words."
             ),
             user_prompt=f"Topic: {name}\n{_bento_profile_line()}",
-            max_tokens=900, temperature=0.5, json_mode=True, fast=True,
+            max_tokens=900,
+            temperature=0.5,
+            json_mode=True,
+            fast=True,
         )
-        items = json.loads(raw[raw.find("{"): raw.rfind("}") + 1])["lessons"]
+        items = json.loads(raw[raw.find("{") : raw.rfind("}") + 1])["lessons"]
     except allowance.LimitReached as e:
         return JSONResponse(status_code=429, content={"error": str(e)})
     except Exception as e:
         logger.warning(f"Bento topic menu unavailable: {e}")
-        return JSONResponse(status_code=502, content={"error": "Couldn't plan that topic just now. Try again in a moment."})
+        return JSONResponse(
+            status_code=502, content={"error": "Couldn't plan that topic just now. Try again in a moment."}
+        )
     lessons, seen = [], set()
     for l in items:
         if not isinstance(l, dict) or not str(l.get("title", "")).strip():
             continue
-        short = re.sub(r"[^a-z0-9-]+", "-", str(l.get("id") or l["title"]).lower()).strip("-")[:40] or f"l{len(lessons)}"
+        short = (
+            re.sub(r"[^a-z0-9-]+", "-", str(l.get("id") or l["title"]).lower()).strip("-")[:40] or f"l{len(lessons)}"
+        )
         if short in seen:
             continue
         seen.add(short)
-        lessons.append({
-            "id": f"{slug}--{short}", "track": f"t:{slug}", "pending": True,
-            "keys": [str(k).lower()[:30] for k in (l.get("keys") or [])][:6],
-            "en": {"title": str(l["title"]).strip()[:80], "hook": str(l.get("hook", "")).strip()[:160]},
-        })
+        lessons.append(
+            {
+                "id": f"{slug}--{short}",
+                "track": f"t:{slug}",
+                "pending": True,
+                "keys": [str(k).lower()[:30] for k in (l.get("keys") or [])][:6],
+                "en": {"title": str(l["title"]).strip()[:80], "hook": str(l.get("hook", "")).strip()[:160]},
+            }
+        )
         if len(lessons) == BENTO_TOPIC_SIZE:
             break
     if not lessons:
-        return JSONResponse(status_code=502, content={"error": "Couldn't plan that topic just now. Try again in a moment."})
+        return JSONResponse(
+            status_code=502, content={"error": "Couldn't plan that topic just now. Try again in a moment."}
+        )
     topic = {"slug": slug, "name": name, "made": datetime.now().strftime("%Y-%m-%d"), "lessons": lessons}
     docstore.save(uid, "bento_topics", {"topics": [*topics, topic]})
     return {"topic": topic}
@@ -187,14 +226,19 @@ async def bento_write_topic(slug: str):
                 "with one entry per numbered lesson, in the same order. Real concepts, simple words."
             ),
             user_prompt=f"Topic: {topic['name']}\n{_bento_profile_line()}\nLessons:\n{menu}",
-            max_tokens=5000, temperature=0.6, json_mode=True, fast=True,
+            max_tokens=5000,
+            temperature=0.6,
+            json_mode=True,
+            fast=True,
         )
-        items = json.loads(raw[raw.find("{"): raw.rfind("}") + 1])["lessons"]
+        items = json.loads(raw[raw.find("{") : raw.rfind("}") + 1])["lessons"]
     except allowance.LimitReached as e:
         return JSONResponse(status_code=429, content={"error": str(e)})
     except Exception as e:
         logger.warning(f"Bento topic lessons unavailable: {e}")
-        return JSONResponse(status_code=502, content={"error": "Couldn't write the lessons just now. Open one again to retry."})
+        return JSONResponse(
+            status_code=502, content={"error": "Couldn't write the lessons just now. Open one again to retry."}
+        )
     by_n = {int(it["n"]): it for it in items if isinstance(it, dict) and str(it.get("n", "")).isdigit()}
     for i, l in enumerate(todo):
         src = by_n.get(i + 1) or (items[i] if i < len(items) and isinstance(items[i], dict) else None)

@@ -1,6 +1,7 @@
 """
 Vercel Serverless Entrypoint for Vettly FastAPI Backend
 """
+
 import sys
 from pathlib import Path
 

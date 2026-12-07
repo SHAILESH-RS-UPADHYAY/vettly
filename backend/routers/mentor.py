@@ -48,7 +48,8 @@ async def api_mentor(req: MentorRequest):
 
     reply_language = (
         "natural Hinglish (Hindi in Roman script mixed with English technical terms, the way Indian engineers talk)"
-        if req.language.lower() == "hinglish" else "clear, simple English"
+        if req.language.lower() == "hinglish"
+        else "clear, simple English"
     )
 
     # Long context first, instructions last: Gemini follows rules that sit after the material far more reliably
@@ -81,7 +82,9 @@ Below is their background, every Prep Studio question (numbered Q1, Q2, … — 
     for n in dict.fromkeys(int(x) for x in re.findall(r"@[Qq]?(\d+)", message)):
         if 1 <= n <= len(entries):
             e = entries[n - 1]
-            pointed.append(f"[Q{n} · {e.get('category', 'GENERAL')}]\nQuestion: {e['question']}\nModel answer: {e['answer']}")
+            pointed.append(
+                f"[Q{n} · {e.get('category', 'GENERAL')}]\nQuestion: {e['question']}\nModel answer: {e['answer']}"
+            )
         else:
             pointed.append(f"[Q{n}] does not exist — Prep Studio has {len(entries)} questions.")
     if req.focus:
@@ -96,9 +99,13 @@ Below is their background, every Prep Studio question (numbered Q1, Q2, … — 
 
     async def stream():
         sent = False
-        if llm._usable("GEMINI_API_KEY") and not (allowance.own_custom.get() or {}).get("first"):   # their own provider first, when they asked
+        if llm._usable("GEMINI_API_KEY") and not (allowance.own_custom.get() or {}).get(
+            "first"
+        ):  # their own provider first, when they asked
             try:
-                async for chunk in llm.stream_gemini_chat(system_prompt, req.history[-40:] + [{"role": "user", "content": user_turn}]):
+                async for chunk in llm.stream_gemini_chat(
+                    system_prompt, req.history[-40:] + [{"role": "user", "content": user_turn}]
+                ):
                     sent = True
                     yield chunk
                 if sent:
@@ -108,11 +115,17 @@ Below is their background, every Prep Studio question (numbered Q1, Q2, … — 
                 if sent:
                     yield "\n\n*The answer was cut off. Send it again in a moment.*"
                     return
-        try:   # no Gemini key, or Gemini failed before writing: Groq, Claude or OpenAI answers in one piece
-            yield await llm.generate_multi_provider_completion(system_prompt, user_turn, history=req.history[-20:], max_tokens=1500)
+        try:  # no Gemini key, or Gemini failed before writing: Groq, Claude or OpenAI answers in one piece
+            yield await llm.generate_multi_provider_completion(
+                system_prompt, user_turn, history=req.history[-20:], max_tokens=1500
+            )
         except Exception as e:
             logger.error(f"Mentor error: {e}")
             yield f"\n\n*Mentor couldn't reach any AI provider ({e}).*"
 
     # "identity" tells the gzip layer to leave this alone, so the answer still arrives word by word
-    return StreamingResponse(stream(), media_type="text/plain; charset=utf-8", headers={"Content-Encoding": "identity", "Cache-Control": "no-cache"})
+    return StreamingResponse(
+        stream(),
+        media_type="text/plain; charset=utf-8",
+        headers={"Content-Encoding": "identity", "Cache-Control": "no-cache"},
+    )
