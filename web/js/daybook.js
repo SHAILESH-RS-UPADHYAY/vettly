@@ -1,11 +1,10 @@
 /**
  * Daybook (home): your day at a glance. Every number comes from your own data (profile, prep bank, Brain Bento,
  * Copilot history, keys, Toolbelt); every action is a real shortcut from the registry in shortcuts.js.
- * "Up next" picks the single most useful step for right now. Uses API_BASE, prep, prepStatus, switchSection.
+ * "Up next" picks the single most useful step for right now. Uses API_BASE, icon, prep, prepStatus, switchSection.
  */
 const Daybook = (() => {
     const $ = sel => document.querySelector(`#page-home [data-db="${sel}"]`);
-    const icon = n => `<svg aria-hidden="true"><use href="#i-${n}"/></svg>`;
     const get = async path => { try { const r = await fetch(`${API_BASE}${path}`); return r.ok ? await r.json() : null; } catch (e) { return null; } };
     const day = (offset = 0) => { const d = new Date(); d.setDate(d.getDate() + offset); return d.toLocaleDateString('en-CA'); };
     const shown = {};   // numbers already on screen, so a refresh counts up from there

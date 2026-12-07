@@ -1,10 +1,20 @@
 /**
- * Vettly — Dashboard & Prep Studio Logic
- * Handles all sections: Setup, Chat, Prep Studio, About Me, Settings
+ * The app shell and the pages without a module of their own: navigation, the Copilot's chat plumbing,
+ * the Agent Toolbelt (resume, GitHub, job post, notes), Prep Studio, history, About me and The Attic,
+ * plus the confirm and prompt dialogs. The helpers the other modules use live here too:
+ * API_BASE, api(), escapeHtml() and icon().
  */
 
 // The backend serves this page, so the API is the same origin; a page opened as a file talks to the local server
 const API_BASE = window.location.protocol === 'file:' ? 'http://127.0.0.1:8766' : (localStorage.getItem('vettly_api_base') || window.location.origin);
+
+/** JSON to and from the API. A failed call throws with the server's own message. */
+async function api(method, path, body) {
+    const res = await fetch(`${API_BASE}${path}`, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body && JSON.stringify(body) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || data.detail || 'Something went wrong. Try again in a moment.');
+    return data;
+}
 
 // ─── Section Navigation ──────────────────────────────────────
 
@@ -128,14 +138,6 @@ addEventListener('hashchange', () => {
     const name = location.hash.slice(1).split('?')[0];
     if (document.getElementById(`page-${name}`)) switchSection(name, { animate: true });
 });
-
-// ─── Hero Mock Typing ────────────────────────────────────────
-
-const mockConversations = [
-    { question: "Tell me about a time you handled a difficult situation at work or college.", filler: "Sure, one that comes to mind is from my final-year project...", answer: "Two weeks before our deadline, a teammate dropped out. I re-split the work by strengths, set a 10-minute daily check-in, and we submitted on time with a result our guide called the best in the batch." },
-    { question: "How do you handle tight deadlines?", filler: "Hmm, good question... I had exactly this last semester...", answer: "I break the work into daily checkpoints and protect the first hour of each day for the hardest task. When something slips, I say so early and agree on what can move." },
-];
-let mockIdx = 0;
 
 // ─── Chat Functionality ──────────────────────────────────────
 
@@ -295,34 +297,6 @@ async function restoreChatMessages() {
     } catch (e) {
         console.error("Failed to load chat history:", e);
     }
-}
-
-function saveChatHistory() {
-    // Backend automatically saves incoming chats, so we only sync if needed
-    // localStorage.setItem('acemate_chat_history', JSON.stringify(chatHistory));
-}
-
-async function clearChatHistory() {
-    if (chatHistory.length > 2) {
-        // Run background analysis to extract preferences before clearing
-        fetch(`${API_BASE}/api/chat/analyze`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ history: chatHistory }),
-        }).catch(e => console.error("Chat analysis failed:", e));
-    }
-
-    try {
-        await fetch(`${API_BASE}/api/chat/history`, { method: 'DELETE' });
-        loadRecycleBin();
-    } catch (e) {
-        console.error("Failed to clear backend chat history:", e);
-    }
-
-    chatHistory = [];
-    localStorage.removeItem('acemate_chat_history'); // clear local just in case
-    const messagesDiv = document.getElementById('chat-messages');
-    messagesDiv.innerHTML = '<div class="chat-welcome"><span class="chat-welcome-badge"><i></i>Copilot ready</span><h3>Ask what an interviewer would ask</h3><p>Answers stream from your resume, GitHub and prep bank in real time.</p></div>';
 }
 
 function sendChatSuggestion(text) {
@@ -1098,7 +1072,7 @@ async function prepCopy(index, btn) {
     hintTimer = setTimeout(cycleHint, 2500);
 })();
 
-// ─── Clean Text Formatting for History & Vision ──────────────
+// ─── Question and answer text, tidied for the history list ───
 
 function formatQuestionText(text) {
     if (!text) return '';
@@ -1348,25 +1322,6 @@ async function loadHistory(force = false) {
     }
 }
 
-function toggleAllHistorySessions() {
-    const sessions = document.querySelectorAll('.history-session');
-    if (!sessions.length) return;
-    const btn = document.getElementById('btn-toggle-all-history');
-    const allExpanded = Array.from(sessions).every(s => s.classList.contains('expanded'));
-
-    sessions.forEach(s => {
-        if (allExpanded) {
-            s.classList.remove('expanded');
-        } else {
-            s.classList.add('expanded');
-        }
-    });
-
-    if (btn) {
-        btn.textContent = allExpanded ? 'Expand all' : 'Collapse all';
-    }
-}
-
 async function copyHistorySession(id, btn) {
     try {
         const session = currentHistorySessions.find(s => String(s.id) === String(id));
@@ -1438,28 +1393,6 @@ async function deleteHistorySession(id, sessionNumOverride) {
             alert('Delete failed');
         }
     } catch (e) { alert('Delete failed: ' + e.message); }
-}
-
-async function clearAllHistory() {
-    const totalCount = currentHistorySessions.length;
-    const confirmed = await showConfirmModal({
-        badge: 'ARCHIVE ACTION',
-        variant: 'danger',
-        title: 'Do you really want to clear all sessions?',
-        description: 'All recorded interview sessions in your archive will be moved to the Persistent Recycle Bin. Nothing is permanently lost.',
-        metaText: `${totalCount || 'All'} Archived Sessions • Moves to Recycle Bin`,
-        confirmText: 'Yes, Clear All',
-        cancelText: 'Cancel',
-    });
-    if (!confirmed) return;
-
-    try {
-        const res = await fetch(`${API_BASE}/api/history`, { method: 'DELETE' });
-        if (res.ok) {
-            loadHistory(true);
-            loadRecycleBin();
-        }
-    } catch (e) { alert('Clear failed: ' + e.message); }
 }
 
 // ─── About Me ────────────────────────────────────────────────
@@ -2186,13 +2119,12 @@ function updateChecklist(id, done) {
 // ─── Utilities ───────────────────────────────────────────────
 
 function escapeHtml(text) {
-    if (!text) return '';
-    return text.toString()
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
+    return String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+/** An icon from the sprite at the top of index.html. */
+function icon(name, cls = '') {
+    return `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 }
 
 // ─── Load existing data on page load ────────────────────────
@@ -2335,7 +2267,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }, 2000);
 });
 
-// ─── Persistent Recycle Bin ───────────────────────────────────
+// ─── The Attic: deleted chapters and sessions, restorable ───
 
 let currentRecycleTab = 'chats';
 let recycleBinData = { sessions: [], chats: [] };
@@ -2492,7 +2424,7 @@ async function emptyRecycleBin() {
     }
 }
 
-// ─── Custom Blueprint Confirmation & Prompt Modal Engine ─────
+// ─── Confirm and prompt dialogs (promise-based, in place of confirm() and prompt()) ───
 
 const MODAL_ICONS = {
     danger: `<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line>`,
@@ -2506,91 +2438,34 @@ const CONFIRM_BTN_ICONS = {
     primary: `<polyline points="20 6 9 17 4 12"></polyline>`,
 };
 
-function ensureAcemateModalDom() {
-    let backdrop = document.getElementById('acemate-modal-backdrop');
-    if (backdrop) return backdrop;
-
-    backdrop = document.createElement('div');
-    backdrop.id = 'acemate-modal-backdrop';
-    backdrop.className = 'acemate-modal-backdrop';
-    backdrop.setAttribute('aria-hidden', 'true');
-    backdrop.setAttribute('role', 'dialog');
-    backdrop.setAttribute('aria-modal', 'true');
-    backdrop.innerHTML = `
-        <div class="acemate-modal-card" role="document">
-            <div class="acemate-modal-accent" id="acemate-modal-accent"></div>
-            <div class="acemate-modal-topbar">
-                <span class="badge-pill badge-pill-rose" id="acemate-modal-badge">
-                    <span class="badge-dot"></span>
-                    <span id="acemate-modal-badge-text">CONFIRM DELETION</span>
-                </span>
-                <button type="button" class="acemate-modal-close" id="acemate-modal-close" aria-label="Close modal">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                </button>
-            </div>
-            <div class="acemate-modal-body">
-                <div class="acemate-modal-header-row">
-                    <div class="acemate-modal-icon-wrap danger" id="acemate-modal-icon-wrap">
-                        <svg id="acemate-modal-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${MODAL_ICONS.danger}</svg>
-                    </div>
-                    <div class="acemate-modal-copy">
-                        <h3 class="acemate-modal-title" id="acemate-modal-title">Do you really want to delete this session?</h3>
-                        <p class="acemate-modal-desc" id="acemate-modal-desc">This interview session will be moved to your Persistent Recycle Bin and can be restored anytime.</p>
-                    </div>
-                </div>
-                <div class="acemate-modal-meta-box" id="acemate-modal-meta-box">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                    <span id="acemate-modal-meta-text">Session • Soft Delete • Restorable</span>
-                </div>
-                <div class="acemate-modal-input-wrap hidden" id="acemate-modal-input-wrap">
-                    <label class="acemate-modal-input-label" for="acemate-modal-input" id="acemate-modal-input-label">REFINEMENT INSTRUCTION</label>
-                    <input type="text" id="acemate-modal-input" class="acemate-modal-input" placeholder="e.g., Make it more concise..." autocomplete="off">
-                </div>
-            </div>
-            <div class="acemate-modal-footer">
-                <button type="button" class="acemate-modal-btn acemate-modal-btn-cancel" id="acemate-modal-cancel">
-                    <span id="acemate-modal-cancel-text">No, Keep It</span>
-                    <kbd class="acemate-modal-kbd">Esc</kbd>
-                </button>
-                <button type="button" class="acemate-modal-btn acemate-modal-btn-confirm danger" id="acemate-modal-confirm">
-                    <svg id="acemate-modal-confirm-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${CONFIRM_BTN_ICONS.danger}</svg>
-                    <span id="acemate-modal-confirm-text">Yes, Delete</span>
-                </button>
-            </div>
-        </div>
-    `;
-    document.body.appendChild(backdrop);
-    return backdrop;
-}
-
-function openAcemateModal(config) {
+function openModal(config) {
     return new Promise((resolve) => {
-        const backdrop = ensureAcemateModalDom();
+        const backdrop = document.getElementById('modal-backdrop');
         const variant = config.variant || 'danger';
         const isPrompt = Boolean(config.isPrompt);
 
-        const accentEl = document.getElementById('acemate-modal-accent');
-        const badgeEl = document.getElementById('acemate-modal-badge');
-        const badgeTextEl = document.getElementById('acemate-modal-badge-text');
-        const iconWrapEl = document.getElementById('acemate-modal-icon-wrap');
-        const iconEl = document.getElementById('acemate-modal-icon');
-        const titleEl = document.getElementById('acemate-modal-title');
-        const descEl = document.getElementById('acemate-modal-desc');
-        const metaBoxEl = document.getElementById('acemate-modal-meta-box');
-        const metaTextEl = document.getElementById('acemate-modal-meta-text');
-        const inputWrapEl = document.getElementById('acemate-modal-input-wrap');
-        const inputLabelEl = document.getElementById('acemate-modal-input-label');
-        const inputEl = document.getElementById('acemate-modal-input');
-        const cancelBtn = document.getElementById('acemate-modal-cancel');
-        const cancelTextEl = document.getElementById('acemate-modal-cancel-text');
-        const confirmBtn = document.getElementById('acemate-modal-confirm');
-        const confirmIconEl = document.getElementById('acemate-modal-confirm-icon');
-        const confirmTextEl = document.getElementById('acemate-modal-confirm-text');
-        const closeBtn = document.getElementById('acemate-modal-close');
+        const accentEl = document.getElementById('modal-accent');
+        const badgeEl = document.getElementById('modal-badge');
+        const badgeTextEl = document.getElementById('modal-badge-text');
+        const iconWrapEl = document.getElementById('modal-icon-wrap');
+        const iconEl = document.getElementById('modal-icon');
+        const titleEl = document.getElementById('modal-title');
+        const descEl = document.getElementById('modal-desc');
+        const metaBoxEl = document.getElementById('modal-meta-box');
+        const metaTextEl = document.getElementById('modal-meta-text');
+        const inputWrapEl = document.getElementById('modal-input-wrap');
+        const inputLabelEl = document.getElementById('modal-input-label');
+        const inputEl = document.getElementById('modal-input');
+        const cancelBtn = document.getElementById('modal-cancel');
+        const cancelTextEl = document.getElementById('modal-cancel-text');
+        const confirmBtn = document.getElementById('modal-confirm');
+        const confirmIconEl = document.getElementById('modal-confirm-icon');
+        const confirmTextEl = document.getElementById('modal-confirm-text');
+        const closeBtn = document.getElementById('modal-close');
 
         // Configure variant classes & icons
-        accentEl.className = `acemate-modal-accent ${variant}`;
-        iconWrapEl.className = `acemate-modal-icon-wrap ${variant}`;
+        accentEl.className = `modal-accent ${variant}`;
+        iconWrapEl.className = `modal-icon-wrap ${variant}`;
         iconEl.innerHTML = MODAL_ICONS[variant] || MODAL_ICONS.danger;
 
         if (variant === 'danger') {
@@ -2623,7 +2498,7 @@ function openAcemateModal(config) {
         }
 
         cancelTextEl.textContent = config.cancelText || 'Cancel';
-        confirmBtn.className = `acemate-modal-btn acemate-modal-btn-confirm ${variant}`;
+        confirmBtn.className = `modal-btn modal-btn-confirm ${variant}`;
         confirmIconEl.innerHTML = CONFIRM_BTN_ICONS[variant] || CONFIRM_BTN_ICONS.danger;
         confirmTextEl.textContent = config.confirmText || 'Confirm';
 
@@ -2709,11 +2584,11 @@ function openAcemateModal(config) {
 }
 
 function showConfirmModal(options = {}) {
-    return openAcemateModal({ ...options, isPrompt: false });
+    return openModal({ ...options, isPrompt: false });
 }
 
 function showPromptModal(options = {}) {
-    return openAcemateModal({ ...options, variant: options.variant || 'primary', isPrompt: true });
+    return openModal({ ...options, variant: options.variant || 'primary', isPrompt: true });
 }
 
 // ─── Home: today at a glance (Brain Bento progress and the Prep answers waiting for review) ───

@@ -5,21 +5,13 @@
  *   · Subjects: kept in the Agent Toolbelt (an MBA student adds Python, SQL…), saved on the profile; Brain Bento follows them
  *   · The forge: a card that is visibly being written while the AI works
  *   · The MCQ deck: exam cards, pencil-filled answer bubbles, a rubber stamp for the verdict, tally marks for the streak
- * Uses dashboard.js globals (API_BASE, escapeHtml, prepCat, prepDiff, currentPrepCategory, prep) and Motion.
+ * Uses dashboard.js globals (API_BASE, api, escapeHtml, prepCat, prepDiff, currentPrepCategory, prep) and Motion.
  * Only transform, opacity and clip-path move; Calm mode and reduced motion keep every state change, without the travel.
  */
 const PrepKit = (() => {
     const $ = id => document.getElementById(id);
-    const esc = s => escapeHtml(String(s ?? ''));
     const calm = () => Motion.calm();
     const ico = n => `<svg aria-hidden="true"><use href="#i-${n}"/></svg>`;
-    const api = async (method, path, body) => {
-        const res = await fetch(`${API_BASE}${path}`, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body && JSON.stringify(body) });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || data.detail || `HTTP ${res.status}`);
-        return data;
-    };
-
     let subjects = [], subject = '', level = 'medium', tab = 'qa';
     let suggested = [], kitRole = '';   // the role kit: subjects the AI suggests for this field and role
 
@@ -30,16 +22,16 @@ const PrepKit = (() => {
         if (subject && !subjects.includes(subject)) subject = '';
         const lab = $('lab-subjects');
         if (lab) lab.innerHTML = `<button type="button" class="sub-chip" data-sub="" aria-pressed="${!subject}" style="--i:0">${ico('all')}Any</button>`
-            + subjects.map((s, i) => `<button type="button" class="sub-chip" data-sub="${esc(s)}" aria-pressed="${s === subject}" style="--i:${i + 1}">${esc(s)}</button>`).join('')
+            + subjects.map((s, i) => `<button type="button" class="sub-chip" data-sub="${escapeHtml(s)}" aria-pressed="${s === subject}" style="--i:${i + 1}">${escapeHtml(s)}</button>`).join('')
             + (subjects.length < MAX ? `<button type="button" class="sub-chip sub-add" data-sub-add style="--i:${subjects.length + 1}">${ico('plus')}Add</button>` : '')
-            + (subjects.length < MAX && ideasLeft().length ? `<span class="sub-try"><small>Try</small>${ideasLeft().slice(0, 3).map(s => `<button type="button" class="sub-idea" data-sub-idea="${esc(s.name)}" title="${esc(s.why)}">${ico('plus')}${esc(s.name)}</button>`).join('')}</span>` : '');
+            + (subjects.length < MAX && ideasLeft().length ? `<span class="sub-try"><small>Try</small>${ideasLeft().slice(0, 3).map(s => `<button type="button" class="sub-idea" data-sub-idea="${escapeHtml(s.name)}" title="${escapeHtml(s.why)}">${ico('plus')}${escapeHtml(s.name)}</button>`).join('')}</span>` : '');
         const belt = $('toolbelt-subjects');
         if (belt) belt.innerHTML = subjects.length
-            ? subjects.map((s, i) => `<span class="sub-chip sub-own" style="--i:${i}">${esc(s)}<button type="button" data-sub-remove="${esc(s)}" aria-label="Remove ${esc(s)}">${ico('x-bold')}</button></span>`).join('')
+            ? subjects.map((s, i) => `<span class="sub-chip sub-own" style="--i:${i}">${escapeHtml(s)}<button type="button" data-sub-remove="${escapeHtml(s)}" aria-label="Remove ${escapeHtml(s)}">${ico('x-bold')}</button></span>`).join('')
             : '<span class="sub-none">None yet. Add the subjects your interviews touch.</span>';
         const ideas = $('subject-ideas');
-        if (ideas) ideas.innerHTML = subjects.length >= MAX ? '' : (suggested.length ? `<span class="sub-ideas-label">${ico('briefcase')}Asked in ${esc(kitRole)} interviews</span>` : '')
-            + ideasLeft().slice(0, 8).map((s, i) => `<button type="button" class="sub-idea" style="--i:${i}" data-sub-idea="${esc(s.name)}" title="${esc(s.why)}">${ico('plus')}${esc(s.name)}</button>`).join('');
+        if (ideas) ideas.innerHTML = subjects.length >= MAX ? '' : (suggested.length ? `<span class="sub-ideas-label">${ico('briefcase')}Asked in ${escapeHtml(kitRole)} interviews</span>` : '')
+            + ideasLeft().slice(0, 8).map((s, i) => `<button type="button" class="sub-idea" style="--i:${i}" data-sub-idea="${escapeHtml(s.name)}" title="${escapeHtml(s.why)}">${ico('plus')}${escapeHtml(s.name)}</button>`).join('');
         const n = $('subjects-count'); if (n) n.textContent = subjects.length;
     }
     // what is left to suggest: the role kit when the AI has written one, the plain list otherwise
@@ -111,8 +103,8 @@ const PrepKit = (() => {
                 <span class="forge-nib">${ico('pen')}</span>
             </div>
             <div class="forge-side">
-                <b class="forge-title">${esc(title)}${about ? ` on <em>${esc(about)}</em>` : category ? ` · <em>${esc(category)}</em>` : ''}</b>
-                <span class="forge-status" data-status>${esc(steps[0])}…</span>
+                <b class="forge-title">${escapeHtml(title)}${about ? ` on <em>${escapeHtml(about)}</em>` : category ? ` · <em>${escapeHtml(category)}</em>` : ''}</b>
+                <span class="forge-status" data-status>${escapeHtml(steps[0])}…</span>
                 <span class="forge-bar"><i></i></span>
                 <span class="forge-pips">${steps.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</span>
             </div>`;
@@ -196,14 +188,14 @@ const PrepKit = (() => {
         return `<article class="mcq-card" data-id="${m.id}" data-state="${state}" aria-labelledby="mcq-q-${m.id}">
             <header class="mcq-head">
                 <span class="mcq-no">No. ${String(n).padStart(2, '0')}</span>
-                <span class="tone-pill" data-tone="${tone}">${ico(icon)}${esc(catLabel)}</span>
+                <span class="tone-pill" data-tone="${tone}">${ico(icon)}${escapeHtml(catLabel)}</span>
                 <span class="q-diff" title="Toughness: ${diffLabel}">${[1, 2, 3].map(d => `<i class="${d <= dots ? 'on' : ''}"></i>`).join('')}<span>${diffLabel}</span></span>
-                ${m.subject ? `<span class="q-subject">${ico('books')}${esc(m.subject)}</span>` : ''}
+                ${m.subject ? `<span class="q-subject">${ico('books')}${escapeHtml(m.subject)}</span>` : ''}
             </header>
-            <h3 class="mcq-q" id="mcq-q-${m.id}">${esc(m.question)}</h3>
+            <h3 class="mcq-q" id="mcq-q-${m.id}">${escapeHtml(m.question)}</h3>
             <ol class="mcq-opts">${m.options.map((o, i) => `<li style="--i:${i}"><button type="button" class="mcq-opt${m.pick === i ? ' is-pick' : ''}${answered && m.answer === i ? ' is-right' : ''}" data-pick="${i}"${answered ? ' disabled' : ''}>
-                <span class="omr">${SCRIBBLE}<b>${'ABCD'[i]}</b></span><span class="opt-text">${esc(o)}</span>${RING}${STRIKE}</button></li>`).join('')}</ol>
-            <div class="mcq-why"${answered ? '' : ' hidden'}><b>Why</b><p>${esc(m.why || `The answer is ${'ABCD'[m.answer]}.`)}</p></div>
+                <span class="omr">${SCRIBBLE}<b>${'ABCD'[i]}</b></span><span class="opt-text">${escapeHtml(o)}</span>${RING}${STRIKE}</button></li>`).join('')}</ol>
+            <div class="mcq-why"${answered ? '' : ' hidden'}><b>Why</b><p>${escapeHtml(m.why || `The answer is ${'ABCD'[m.answer]}.`)}</p></div>
             <button type="button" class="q-btn prep-btn prep-btn-mentor mcq-mentor" data-mcq="mentor"${answered ? '' : ' hidden'} title="Pin this MCQ to the Mentor and ask about it"><svg aria-hidden="true"><use href="#i-ask"/></svg><span>Ask Mentor why</span></button>
             <span class="mcq-stamp" aria-hidden="true">${state === 'wrong' ? 'Not quite' : 'Correct'}</span>
         </article>`;

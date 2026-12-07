@@ -8,8 +8,6 @@
  * a value.
  */
 const Picker = (() => {
-    const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const icon = (n, cls = '') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
     const calm = () => window.Motion?.calm?.() || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const topLayer = typeof HTMLElement !== 'undefined' && 'popover' in HTMLElement.prototype;
     let uid = 0, current = null, escAt = 0;
@@ -22,7 +20,7 @@ const Picker = (() => {
     }
     function face(sel) {
         const o = sel.options[sel.selectedIndex];
-        return `${o?.dataset.icon ? `<span class="pk-ico">${icon(o.dataset.icon)}</span>` : ''}<span class="pk-val">${esc(o ? o.textContent : '')}</span>${icon('caret-down', 'pk-caret')}`;
+        return `${o?.dataset.icon ? `<span class="pk-ico">${icon(o.dataset.icon)}</span>` : ''}<span class="pk-val">${escapeHtml(o ? o.textContent : '')}</span>${icon('caret-down', 'pk-caret')}`;
     }
     function sync(sel) {
         const p = sel._picker;
@@ -74,7 +72,7 @@ const Picker = (() => {
         list.innerHTML = [...sel.options].map((o, i) => `
             <div class="pk-opt${o.disabled ? ' is-off' : ''}" role="option" id="${list.id}-${i}" data-i="${i}" aria-selected="${i === sel.selectedIndex}"${o.disabled ? ' aria-disabled="true"' : ''} style="--i:${i}">
                 ${o.dataset.icon ? `<span class="pk-ico">${icon(o.dataset.icon)}</span>` : ''}
-                <span class="pk-text"><b>${esc(o.textContent)}</b>${o.dataset.hint ? `<small>${esc(o.dataset.hint)}</small>` : ''}</span>
+                <span class="pk-text"><b>${escapeHtml(o.textContent)}</b>${o.dataset.hint ? `<small>${escapeHtml(o.dataset.hint)}</small>` : ''}</span>
                 ${icon('check-bold', 'pk-tick')}
             </div>`).join('');
     }

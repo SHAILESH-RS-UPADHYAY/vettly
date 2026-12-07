@@ -12,7 +12,6 @@ const Bento = (() => {
     const BLANK = { done: {}, streak: 0, last: '', lang: 'en', track: 'all' };
     const state = (() => { try { return { ...BLANK, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { return { ...BLANK }; } })();
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* storage blocked: progress lasts this visit */ } };
-    const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const day = (offset = 0) => { const d = new Date(); d.setDate(d.getDate() + offset); return d.toLocaleDateString('en-CA'); };
     const doneToday = () => state.done[day()] || [];
     const text = l => ({ ...l.en, ...(state.lang === 'hi' ? l.hi : {}) });   // Hinglish where written, English for the rest
@@ -27,13 +26,6 @@ const Bento = (() => {
     const find = id => LESSONS.find(l => l.id === id);
     // the track on show: one of one's own topics picked last time shows once the topics have loaded
     const current = () => (TRACKS[state.track] ? state.track : 'all');
-    const api = async (method, path, body) => {
-        const res = await fetch(`${API_BASE}${path}`, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body && JSON.stringify(body) });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || data.detail || 'Something went wrong. Try again in a moment.');
-        return data;
-    };
-
     // ── Which packs: from the profile's field and role ──
     function build() {
         packs = typeof bentoPacksFor === 'function' ? bentoPacksFor(profile.field, profile.role) : null;
@@ -98,7 +90,7 @@ const Bento = (() => {
     }
     const label = (x, y, txt, max) => {
         const ls = wrap(txt, max);
-        return `<text x="${x}" y="${y - (ls.length - 1) * 8}" text-anchor="middle">${ls.map((s, i) => `<tspan x="${x}" dy="${i ? 16 : 0}">${esc(s)}</tspan>`).join('')}</text>`;
+        return `<text x="${x}" y="${y - (ls.length - 1) * 8}" text-anchor="middle">${ls.map((s, i) => `<tspan x="${x}" dy="${i ? 16 : 0}">${escapeHtml(s)}</tspan>`).join('')}</text>`;
     };
     function flow(nodes) {
         const id = `dg${++uid}`, n = nodes.length;
@@ -110,8 +102,8 @@ const Bento = (() => {
         const vert = nodes.map((t, i) => `<g class="dg-node" style="--i:${i}"><rect x="10" y="${i * (VH + VG)}" width="${VW - 20}" height="${VH}" rx="13"/>${label(VW / 2, i * (VH + VG) + VH / 2 + 5, t, 26)}</g>`).join('')
             + nodes.slice(1).map((_, i) => `<path class="dg-link" style="--i:${i}" d="M ${VW / 2} ${i * (VH + VG) + VH + 3} v ${VG - 8}" marker-end="url(#${id}v)"/>`).join('');
         const marker = m => `<defs><marker id="${id}${m}" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="dg-arrow"/></marker></defs>`;
-        return `<svg class="dg dg-h" viewBox="0 0 ${hw} ${H + 20}" role="img" aria-label="${esc(nodes.join(', then '))}">${marker('h')}<circle class="dg-packet" r="6" style="offset-path: path('${hPath}')"/>${horiz}</svg>`
-            + `<svg class="dg dg-v" viewBox="0 0 ${VW} ${vh}" role="img" aria-label="${esc(nodes.join(', then '))}">${marker('v')}<circle class="dg-packet" r="6" style="offset-path: path('${vPath}')"/>${vert}</svg>`;
+        return `<svg class="dg dg-h" viewBox="0 0 ${hw} ${H + 20}" role="img" aria-label="${escapeHtml(nodes.join(', then '))}">${marker('h')}<circle class="dg-packet" r="6" style="offset-path: path('${hPath}')"/>${horiz}</svg>`
+            + `<svg class="dg dg-v" viewBox="0 0 ${VW} ${vh}" role="img" aria-label="${escapeHtml(nodes.join(', then '))}">${marker('v')}<circle class="dg-packet" r="6" style="offset-path: path('${vPath}')"/>${vert}</svg>`;
     }
     function cycle(nodes) {
         const id = `dg${++uid}`, n = nodes.length, C = 170, R = 112;
@@ -121,19 +113,19 @@ const Bento = (() => {
             return `<path class="dg-link" style="--i:${i}" d="M ${C + R * Math.cos(a1)} ${C + R * Math.sin(a1)} A ${R} ${R} 0 0 1 ${C + R * Math.cos(a2)} ${C + R * Math.sin(a2)}" marker-end="url(#${id})"/>`;
         }).join('');
         const boxes = nodes.map((t, i) => { const [x, y] = pos(i); return `<g class="dg-node" style="--i:${i}"><rect x="${x - 64}" y="${y - 25}" width="128" height="50" rx="14"/>${label(x, y + 5, t, 15)}</g>`; }).join('');
-        return `<svg class="dg dg-cycle" viewBox="0 0 340 340" role="img" aria-label="${esc(nodes.join(', then ') + ', and around again')}">
+        return `<svg class="dg dg-cycle" viewBox="0 0 340 340" role="img" aria-label="${escapeHtml(nodes.join(', then ') + ', and around again')}">
             <defs><marker id="${id}" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="dg-arrow"/></marker></defs>
             <circle class="dg-orbit" cx="${C}" cy="${C}" r="${R}"/>${arcs}
             <circle class="dg-packet dg-packet-loop" r="6" style="offset-path: path('M ${C} ${C - R} A ${R} ${R} 0 1 1 ${C - 0.01} ${C - R}')"/>${boxes}</svg>`;
     }
     function layers(nodes) {
         const n = nodes.length, W = 340, H = 48, G = 14, h = n * H + (n - 1) * G;
-        return `<svg class="dg dg-layers" viewBox="0 0 ${W} ${h}" role="img" aria-label="${esc(nodes.join(', then '))}">`
+        return `<svg class="dg dg-layers" viewBox="0 0 ${W} ${h}" role="img" aria-label="${escapeHtml(nodes.join(', then '))}">`
             + nodes.map((t, i) => { const inset = Math.min(i * 10, 40); return `<g class="dg-node dg-layer" style="--i:${i}"><rect x="${inset}" y="${i * (H + G)}" width="${W - inset * 2}" height="${H}" rx="12"/>${label(W / 2, i * (H + G) + H / 2 + 5, t, 34)}</g>`; }).join('')
             + `</svg>`;
     }
     function compare(d) {
-        return `<div class="dg-compare">${[d.left, d.right].map((col, k) => `<div class="dg-col" style="--i:${k}"><h4>${esc(col[0])}</h4><ul>${col.slice(1).map((p, i) => `<li style="--i:${i + k * 2}">${esc(p)}</li>`).join('')}</ul></div>`).join('<span class="dg-vs" aria-hidden="true">vs</span>')}</div>`;
+        return `<div class="dg-compare">${[d.left, d.right].map((col, k) => `<div class="dg-col" style="--i:${k}"><h4>${escapeHtml(col[0])}</h4><ul>${col.slice(1).map((p, i) => `<li style="--i:${i + k * 2}">${escapeHtml(p)}</li>`).join('')}</ul></div>`).join('<span class="dg-vs" aria-hidden="true">vs</span>')}</div>`;
     }
     const diagram = d => d.type === 'compare' ? compare(d) : d.type === 'cycle' ? cycle(d.nodes) : d.type === 'layers' ? layers(d.nodes) : flow(d.nodes);
 
@@ -150,10 +142,10 @@ const Bento = (() => {
         page.querySelector('[data-bento-streak]').innerHTML = `<svg aria-hidden="true"><use href="#i-fire"/></svg><b class="num">${state.streak}</b> day streak`;
         const chips = [['all', { name: "Chef's Choice", icon: 'toque' }], ...Object.entries(TRACKS)];
         // with subjects in the Toolbelt the six can be dealt again: a different handful of subjects each time
-        const freshBtn = fresh?.length ? (profile.subjects?.length ? `<button type="button" class="chip bento-fresh" data-fresh="again"><svg aria-hidden="true"><use href="#i-refresh"/></svg>Shuffle six more from your subjects</button>` : '') : `<button type="button" class="chip bento-fresh" data-fresh><svg aria-hidden="true"><use href="#i-pen"/></svg>Write six fresh ones${profile.role ? ` for ${esc(profile.role)}` : ''}</button>`;
-        const chip = ([k, tr]) => `<button type="button" class="chip" data-v="${k}"${tr.tone ? ` data-tone="${tr.tone}"` : ''} aria-pressed="${k === current()}"><svg aria-hidden="true"><use href="#i-${tr.icon}"/></svg>${esc(tr.name)}</button>`;
-        const own = ([k, tr]) => `<span class="chip-mine${writing.has(tr.mine) ? ' is-cooking' : ''}">${chip([k, tr])}<button type="button" class="chip-x" data-topic-remove="${tr.mine}" aria-label="Remove ${esc(tr.name)}" title="Remove"><svg aria-hidden="true"><use href="#i-x-bold"/></svg></button></span>`;
-        const add = adding ? `<span class="chip-mine is-cooking"><button type="button" class="chip" aria-pressed="true" disabled><svg aria-hidden="true"><use href="#i-pen"/></svg>${esc(adding)}</button></span>`
+        const freshBtn = fresh?.length ? (profile.subjects?.length ? `<button type="button" class="chip bento-fresh" data-fresh="again"><svg aria-hidden="true"><use href="#i-refresh"/></svg>Shuffle six more from your subjects</button>` : '') : `<button type="button" class="chip bento-fresh" data-fresh><svg aria-hidden="true"><use href="#i-pen"/></svg>Write six fresh ones${profile.role ? ` for ${escapeHtml(profile.role)}` : ''}</button>`;
+        const chip = ([k, tr]) => `<button type="button" class="chip" data-v="${k}"${tr.tone ? ` data-tone="${tr.tone}"` : ''} aria-pressed="${k === current()}"><svg aria-hidden="true"><use href="#i-${tr.icon}"/></svg>${escapeHtml(tr.name)}</button>`;
+        const own = ([k, tr]) => `<span class="chip-mine${writing.has(tr.mine) ? ' is-cooking' : ''}">${chip([k, tr])}<button type="button" class="chip-x" data-topic-remove="${tr.mine}" aria-label="Remove ${escapeHtml(tr.name)}" title="Remove"><svg aria-hidden="true"><use href="#i-x-bold"/></svg></button></span>`;
+        const add = adding ? `<span class="chip-mine is-cooking"><button type="button" class="chip" aria-pressed="true" disabled><svg aria-hidden="true"><use href="#i-pen"/></svg>${escapeHtml(adding)}</button></span>`
             : mine.length < 6 ? '<button type="button" class="chip bento-add" data-topic-add><svg aria-hidden="true"><use href="#i-plus"/></svg>Your topic</button>' : '';
         page.querySelector('[data-bento-track]').innerHTML = chips.map(c => (c[1].mine ? own(c) : chip(c))).join('') + add + freshBtn;
         const lang = page.querySelector('#bento-lang');
@@ -169,10 +161,10 @@ const Bento = (() => {
             const isDone = done.includes(l.id);
             return `<button type="button" class="bento-cell${isDone ? ' is-done' : ''}" data-id="${l.id}" data-tone="${tr.tone}" style="--i:${i};--plate:${plateOf(l.track)}" aria-pressed="${openId === l.id}">
                 <span class="cell-lid" aria-hidden="true"></span>
-                <span class="cell-top"><span class="cell-no num">${i + 1}</span><span class="cell-track"><i class="cell-plate" aria-hidden="true"></i>${esc(tr.name)}</span></span>
-                <span class="cell-title">${esc(t.title)}</span>
-                <span class="cell-hook">${esc(t.hook)}</span>
-                ${i === 0 && t.analogy ? `<span class="cell-quote">${esc(t.analogy)}</span>` : ''}
+                <span class="cell-top"><span class="cell-no num">${i + 1}</span><span class="cell-track"><i class="cell-plate" aria-hidden="true"></i>${escapeHtml(tr.name)}</span></span>
+                <span class="cell-title">${escapeHtml(t.title)}</span>
+                <span class="cell-hook">${escapeHtml(t.hook)}</span>
+                ${i === 0 && t.analogy ? `<span class="cell-quote">${escapeHtml(t.analogy)}</span>` : ''}
                 <span class="cell-foot"><span class="cell-time">3 min</span>${forYou ? '<span class="cell-for">For your role</span>' : ''}${isDone ? '<span class="cell-done"><svg aria-hidden="true"><use href="#i-check-bold"/></svg>Learned</span>' : ''}</span>
             </button>`;
         }).join('');
@@ -196,10 +188,10 @@ const Bento = (() => {
             panel.style.setProperty('--plate', plateOf(l.track));
             panel.innerHTML = `<div class="lesson-visual lesson-wait" aria-hidden="true"><span></span><span></span><span></span></div>
                 <div class="lesson-body">
-                    <header class="lesson-bar"><span class="lesson-track"><i aria-hidden="true"></i>${esc(tr.name)}</span>
+                    <header class="lesson-bar"><span class="lesson-track"><i aria-hidden="true"></i>${escapeHtml(tr.name)}</span>
                         <div class="lesson-tools"><button type="button" class="lesson-round lesson-close" data-close aria-label="Close the lesson" title="Close"><svg aria-hidden="true"><use href="#i-x-bold"/></svg></button></div></header>
-                    <h2 class="lesson-title" tabindex="-1">${esc(t.title)}</h2>
-                    <p class="lesson-hook">${esc(t.hook)}</p>
+                    <h2 class="lesson-title" tabindex="-1">${escapeHtml(t.title)}</h2>
+                    <p class="lesson-hook">${escapeHtml(t.hook)}</p>
                     <p class="lesson-writing" role="status">The kitchen is writing this lesson. It opens right here in a few seconds.</p>
                     <div class="lesson-skeleton" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
                 </div>`;
@@ -219,36 +211,36 @@ const Bento = (() => {
         panel.innerHTML = `
             <div class="lesson-visual">
                 ${l.diagram ? `<figure class="lesson-diagram">${diagram(l.diagram)}</figure>` : ''}
-                ${t.analogy ? `<blockquote class="lesson-picture"><span>Picture it</span>${esc(t.analogy)}</blockquote>` : ''}
+                ${t.analogy ? `<blockquote class="lesson-picture"><span>Picture it</span>${escapeHtml(t.analogy)}</blockquote>` : ''}
             </div>
             <div class="lesson-body">
                 <header class="lesson-bar">
-                    <span class="lesson-track"><i aria-hidden="true"></i>${esc(tr.name)}</span>
+                    <span class="lesson-track"><i aria-hidden="true"></i>${escapeHtml(tr.name)}</span>
                     <div class="lesson-tools">
                         <button type="button" class="lesson-round prep-btn-mentor" data-ask aria-label="Ask the Mentor about this" title="Ask the Mentor about this"><svg aria-hidden="true"><use href="#i-ask"/></svg></button>
                         <button type="button" class="lesson-save" data-done${isDone ? ' disabled' : ''}>${isDone ? '<svg aria-hidden="true"><use href="#i-check-bold"/></svg>Learned today' : 'Mark as learned'}</button>
                         <button type="button" class="lesson-round lesson-close" data-close aria-label="Close the lesson" title="Close"><svg aria-hidden="true"><use href="#i-x-bold"/></svg></button>
                     </div>
                 </header>
-                <h2 class="lesson-title" tabindex="-1">${esc(t.title)}</h2>
-                <p class="lesson-hook">${esc(t.hook)}</p>
-                <p class="lesson-text">${esc(t.body)}</p>
+                <h2 class="lesson-title" tabindex="-1">${escapeHtml(t.title)}</h2>
+                <p class="lesson-hook">${escapeHtml(t.hook)}</p>
+                <p class="lesson-text">${escapeHtml(t.body)}</p>
                 <section class="lesson-ask">
                     <h3>Say it in the interview</h3>
-                    <p class="lesson-q">${esc(t.q)}</p>
+                    <p class="lesson-q">${escapeHtml(t.q)}</p>
                     <button type="button" class="lesson-reveal" data-reveal><svg aria-hidden="true"><use href="#i-eye"/></svg>Show a model answer</button>
-                    <p class="lesson-a" hidden>${esc(t.a)}</p>
+                    <p class="lesson-a" hidden>${escapeHtml(t.a)}</p>
                 </section>
-                ${follow.length ? `<section class="lesson-more"><h3>They might ask next</h3><div class="lesson-follow">${follow.map(f => `<button type="button" class="lesson-chip" data-follow="${esc(f)}">${esc(f)}</button>`).join('')}</div></section>` : ''}
-                ${rel.length ? `<section class="lesson-more"><h3>From your Prep bank</h3><div class="lesson-related">${rel.map(({ e, n }) => `<button type="button" class="lesson-rel" data-jump="${n}"><span class="lesson-rel-no">Q${n}</span><span>${esc(e.question)}</span></button>`).join('')}</div></section>` : ''}
+                ${follow.length ? `<section class="lesson-more"><h3>They might ask next</h3><div class="lesson-follow">${follow.map(f => `<button type="button" class="lesson-chip" data-follow="${escapeHtml(f)}">${escapeHtml(f)}</button>`).join('')}</div></section>` : ''}
+                ${rel.length ? `<section class="lesson-more"><h3>From your Prep bank</h3><div class="lesson-related">${rel.map(({ e, n }) => `<button type="button" class="lesson-rel" data-jump="${n}"><span class="lesson-rel-no">Q${n}</span><span>${escapeHtml(e.question)}</span></button>`).join('')}</div></section>` : ''}
             </div>`;
         if (focus) requestAnimationFrame(() => panel.scrollIntoView({ behavior: Motion.calm() ? 'auto' : 'smooth', block: 'start' }));
     }
     function renderMenu(page) {
         const done = new Set(Object.values(state.done).flat());
         page.querySelector('#bento-menu-list').innerHTML = Object.entries(TRACKS).map(([k, tr]) => `
-            <div class="menu-track" data-tone="${tr.tone}"><h3><svg aria-hidden="true"><use href="#i-${tr.icon}"/></svg>${esc(tr.name)}</h3>
-            ${LESSONS.filter(l => l.track === k).map(l => `<button type="button" class="menu-item" data-open="${l.id}">${done.has(l.id) ? '<svg aria-hidden="true"><use href="#i-check-bold"/></svg>' : '<i aria-hidden="true"></i>'}${esc(text(l).title)}</button>`).join('')}</div>`).join('');
+            <div class="menu-track" data-tone="${tr.tone}"><h3><svg aria-hidden="true"><use href="#i-${tr.icon}"/></svg>${escapeHtml(tr.name)}</h3>
+            ${LESSONS.filter(l => l.track === k).map(l => `<button type="button" class="menu-item" data-open="${l.id}">${done.has(l.id) ? '<svg aria-hidden="true"><use href="#i-check-bold"/></svg>' : '<i aria-hidden="true"></i>'}${escapeHtml(text(l).title)}</button>`).join('')}</div>`).join('');
     }
     function render() {
         const page = document.getElementById('page-bento');
@@ -289,7 +281,7 @@ const Bento = (() => {
             el.dataset.tone = tr.tone;
             el.style.setProperty('--plate', plateOf(l.track));
             el.innerHTML = `<span class="plate-lift">${done ? '<svg class="plate-tick" aria-hidden="true"><use href="#i-check-bold"/></svg>' : ''}`
-                + `<span class="plate-name">${esc(text(l).title)}</span><span class="sr-only">, ${esc(tr.name)}${done ? ', learned' : ''}${today ? ", in today's box" : ''}</span></span>`;
+                + `<span class="plate-name">${escapeHtml(text(l).title)}</span><span class="sr-only">, ${escapeHtml(tr.name)}${done ? ', learned' : ''}${today ? ", in today's box" : ''}</span></span>`;
         }
         function fill() {
             section = document.getElementById('bento-belt');
@@ -304,7 +296,7 @@ const Bento = (() => {
             if (belt.hasAttribute('data-cooking')) { belt.removeAttribute('data-cooking'); setGoal(base()); }   // the kitchen is done: back to a calm pace
             const legend = belt.querySelector('[data-belt-legend]');
             if (legend) legend.innerHTML = Object.entries(TRACKS).filter(([k]) => current() === 'all' || k === current())
-                .map(([k, tr]) => `<li style="--plate:${plateOf(k)}"><i></i><span>${esc(tr.name)}</span><b>${LESSONS.filter(l => l.track === k).length}</b></li>`).join('');
+                .map(([k, tr]) => `<li style="--plate:${plateOf(k)}"><i></i><span>${escapeHtml(tr.name)}</span><b>${LESSONS.filter(l => l.track === k).length}</b></li>`).join('');
             layout(pick());
         }
         // the belt's shape: a stadium inside the counter, or (narrow) two lanes whose bends sit past the edges
@@ -438,7 +430,7 @@ const Bento = (() => {
             if (needs) scroller.scrollTo({ top: target, behavior: 'smooth' });
             const ghost = document.createElement('div');
             ghost.className = 'belt-ghost'; ghost.style.setProperty('--plate', btn.style.getPropertyValue('--plate')); ghost.setAttribute('aria-hidden', 'true');
-            ghost.innerHTML = `<span>${esc(btn.querySelector('.plate-name').textContent)}</span>`;
+            ghost.innerHTML = `<span>${escapeHtml(btn.querySelector('.plate-name').textContent)}</span>`;
             document.body.append(ghost);
             const end = { left: `${to.left}px`, top: `${Math.max(to.top, 8)}px`, width: `${to.width}px`, height: `${Math.min(to.height, innerHeight - Math.max(to.top, 8) - 8)}px` };
             panel.style.opacity = '0';

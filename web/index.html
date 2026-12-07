@@ -66,7 +66,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Syne:wght@700;800&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@500;700&family=Caveat:wght@700&family=Kalam:wght@300;400;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="./css/tokens.css?v=7.1">
     <link rel="stylesheet" href="./css/base.css?v=7.9">
-    <link rel="stylesheet" href="./css/styles.css?v=9.9">
+    <link rel="stylesheet" href="./css/styles.css?v=9.10">
     <link rel="stylesheet" href="./css/prep.css?v=8.8">
     <link rel="stylesheet" href="./css/prepkit.css?v=1.4">
     <link rel="stylesheet" href="./css/mentor.css?v=9.7">
@@ -1316,53 +1316,53 @@
 
 
     <!-- Custom Blueprint Confirmation & Action Modal -->
-    <div id="acemate-modal-backdrop" class="acemate-modal-backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="acemate-modal-title">
-        <div class="acemate-modal-card" role="document">
-            <div class="acemate-modal-accent" id="acemate-modal-accent"></div>
-            <div class="acemate-modal-topbar">
-                <span class="badge-pill badge-pill-rose" id="acemate-modal-badge">
+    <div id="modal-backdrop" class="modal-backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-card" role="document">
+            <div class="modal-accent" id="modal-accent"></div>
+            <div class="modal-topbar">
+                <span class="badge-pill badge-pill-rose" id="modal-badge">
                     <span class="badge-dot"></span>
-                    <span id="acemate-modal-badge-text">CONFIRM DELETION</span>
+                    <span id="modal-badge-text">CONFIRM DELETION</span>
                 </span>
-                <button type="button" class="acemate-modal-close" id="acemate-modal-close" aria-label="Close modal">
+                <button type="button" class="modal-close" id="modal-close" aria-label="Close modal">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                 </button>
             </div>
-            <div class="acemate-modal-body">
-                <div class="acemate-modal-header-row">
-                    <div class="acemate-modal-icon-wrap danger" id="acemate-modal-icon-wrap">
-                        <svg id="acemate-modal-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <div class="modal-body">
+                <div class="modal-header-row">
+                    <div class="modal-icon-wrap danger" id="modal-icon-wrap">
+                        <svg id="modal-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="3 6 5 6 21 6"></polyline>
                             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
                             <line x1="10" y1="11" x2="10" y2="17"></line>
                             <line x1="14" y1="11" x2="14" y2="17"></line>
                         </svg>
                     </div>
-                    <div class="acemate-modal-copy">
-                        <h3 class="acemate-modal-title" id="acemate-modal-title">Do you really want to delete this session?</h3>
-                        <p class="acemate-modal-desc" id="acemate-modal-desc">This interview session will be moved to your Persistent Recycle Bin and can be restored anytime.</p>
+                    <div class="modal-copy">
+                        <h3 class="modal-title" id="modal-title">Do you really want to delete this session?</h3>
+                        <p class="modal-desc" id="modal-desc">This interview session will be moved to your Persistent Recycle Bin and can be restored anytime.</p>
                     </div>
                 </div>
-                <div class="acemate-modal-meta-box" id="acemate-modal-meta-box">
+                <div class="modal-meta-box" id="modal-meta-box">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                    <span id="acemate-modal-meta-text">Session • Soft Delete • Restorable</span>
+                    <span id="modal-meta-text">Session • Soft Delete • Restorable</span>
                 </div>
-                <div class="acemate-modal-input-wrap hidden" id="acemate-modal-input-wrap">
-                    <label class="acemate-modal-input-label" for="acemate-modal-input" id="acemate-modal-input-label">REFINEMENT INSTRUCTION</label>
-                    <input type="text" id="acemate-modal-input" class="acemate-modal-input" placeholder="e.g., Make it more concise and highlight metrics..." autocomplete="off">
+                <div class="modal-input-wrap hidden" id="modal-input-wrap">
+                    <label class="modal-input-label" for="modal-input" id="modal-input-label">REFINEMENT INSTRUCTION</label>
+                    <input type="text" id="modal-input" class="modal-input" placeholder="e.g., Make it more concise and highlight metrics..." autocomplete="off">
                 </div>
             </div>
-            <div class="acemate-modal-footer">
-                <button type="button" class="acemate-modal-btn acemate-modal-btn-cancel" id="acemate-modal-cancel">
-                    <span id="acemate-modal-cancel-text">No, Keep It</span>
-                    <kbd class="acemate-modal-kbd">Esc</kbd>
+            <div class="modal-footer">
+                <button type="button" class="modal-btn modal-btn-cancel" id="modal-cancel">
+                    <span id="modal-cancel-text">No, Keep It</span>
+                    <kbd class="modal-kbd">Esc</kbd>
                 </button>
-                <button type="button" class="acemate-modal-btn acemate-modal-btn-confirm danger" id="acemate-modal-confirm">
-                    <svg id="acemate-modal-confirm-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <button type="button" class="modal-btn modal-btn-confirm danger" id="modal-confirm">
+                    <svg id="modal-confirm-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="3 6 5 6 21 6"></polyline>
                         <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
                     </svg>
-                    <span id="acemate-modal-confirm-text">Yes, Delete</span>
+                    <span id="modal-confirm-text">Yes, Delete</span>
                 </button>
             </div>
         </div>
@@ -1419,7 +1419,7 @@
                     <span class="m-orb mentor-avatar" data-emblem></span>
                     <div class="mentor-title">
                         <strong>Mentor</strong>
-                        <span class="mentor-meta"><i class="mentor-live" aria-hidden="true"></i><span id="mentor-sub">Gemini Pro, reading your prep bank</span></span>
+                        <span class="mentor-meta"><i class="mentor-live" aria-hidden="true"></i><span id="mentor-sub">Reading your prep bank</span></span>
                     </div>
                     <button type="button" class="mentor-icon-btn mentor-fit-btn" onclick="mentorResetLayout()" title="Reset size and position" aria-label="Reset size and position">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
@@ -1477,25 +1477,25 @@
     <script defer src="./js/motion.js?v=8.8"></script>
     <script defer src="./js/tooltip.js?v=1.0"></script>
     <script defer src="./js/appearance.js?v=9.6"></script>
-    <script defer src="./js/dashboard.js?v=9.19"></script>
-    <script defer src="./js/mentor.js?v=8.10"></script>
+    <script defer src="./js/dashboard.js?v=9.20"></script>
+    <script defer src="./js/mentor.js?v=8.11"></script>
     <script defer src="./js/brand.js?v=4.4"></script>
     <script>/* the app's files stay on the device, so the installed app paints at once (sw.js) */ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));</script>
     <script defer src="./js/auth-sketch.js?v=1.2"></script>
     <script defer src="./js/auth-intro.js?v=2.0"></script>
     <script defer src="./js/bento-data.js?v=8.1"></script>
     <script defer src="./js/bento-fields.js?v=1.2"></script>
-    <script defer src="./js/bento.js?v=10.1"></script>
-    <script defer src="./js/prepkit.js?v=1.5"></script>
+    <script defer src="./js/bento.js?v=10.2"></script>
+    <script defer src="./js/prepkit.js?v=1.6"></script>
     <script defer src="./js/shortcuts.js?v=1.5"></script>
-    <script defer src="./js/keyring.js?v=1.9"></script>
+    <script defer src="./js/keyring.js?v=1.10"></script>
     <script defer src="./js/account.js?v=1.0"></script>
-    <script defer src="./js/register.js?v=1.10"></script>
-    <script defer src="./js/daybook.js?v=1.4"></script>
+    <script defer src="./js/register.js?v=1.11"></script>
+    <script defer src="./js/daybook.js?v=1.5"></script>
     <script defer src="./js/tour.js?v=2.4"></script>
     <script defer src="./js/onboard-scenes.js?v=2.3"></script>
-    <script defer src="./js/lookbook.js?v=1.6"></script>
-    <script defer src="./js/onboard.js?v=9.18"></script>
-    <script defer src="./js/picker.js?v=1.2"></script>
+    <script defer src="./js/lookbook.js?v=1.7"></script>
+    <script defer src="./js/onboard.js?v=9.19"></script>
+    <script defer src="./js/picker.js?v=1.3"></script>
 </body>
 </html>

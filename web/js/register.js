@@ -4,7 +4,7 @@
  * Answers are written in ink, word by word, with a pen nib leading the line. A chapter clock counts the time you
  * spend (synced to the chapter, shown in the index). Top right of the page: the time now, and a practice stopwatch
  * that times your own spoken answers (saved with your message).
- * Uses chatHistory / createAssistantBubble / formatChatMessage / switchSection from dashboard.js; GSAP if loaded.
+ * Uses api / icon / chatHistory / createAssistantBubble / formatChatMessage / switchSection from dashboard.js; GSAP if loaded.
  */
 const Register = (() => {
     const LOOK_KEY = 'vettly_register_look', INK_KEY = 'vettly_register_ink';
@@ -16,17 +16,9 @@ const Register = (() => {
         ['plain', 'Plain chat', 'Simple bubbles, no ink'],
     ];
     const $ = id => document.getElementById(id);
-    const icon = n => `<svg aria-hidden="true"><use href="#i-${n}"/></svg>`;
     const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || !!window.Motion?.calm?.();
     const roman = n => { let out = '', x = n; for (const [v, r] of [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]) while (x >= v) { out += r; x -= v; } return out || 'I'; };
     const clock = ms => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`; };
-    const api = async (method, path, body) => {
-        const res = await fetch(`${API_BASE}${path}`, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body && JSON.stringify(body) });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || data.detail || `HTTP ${res.status}`);
-        return data;
-    };
-
     let list = [], openId = null, current = null, query = '', stats = {};
     // speed: chapters already fetched (data), and pages already drawn (their nodes, kept aside), so opening is instant
     const cache = new Map(), inflight = new Map(), drawn = new Map();
