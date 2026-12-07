@@ -81,41 +81,6 @@ class QACache:
         """Get all cached Q&A pairs."""
         return self._entries
 
-    def get_by_category(self, category: str) -> list[dict]:
-        """Get Q&A pairs filtered by category."""
-        return [e for e in self._entries if e["category"] == category]
-
-    def get_keywords_index(self) -> dict[str, list[int]]:
-        """Build a keyword-to-entry-index map for fast lookup."""
-        index = {}
-        for i, entry in enumerate(self._entries):
-            for kw in entry.get("keywords", []):
-                kw_lower = kw.lower()
-                if kw_lower not in index:
-                    index[kw_lower] = []
-                index[kw_lower].append(i)
-        return index
-
-    def find_by_keywords(self, keywords: list[str], min_overlap: int = 2) -> list[dict]:
-        """Find entries that share keywords with the given list."""
-        kw_index = self.get_keywords_index()
-        scores = {}
-
-        for kw in keywords:
-            kw_lower = kw.lower()
-            if kw_lower in kw_index:
-                for idx in kw_index[kw_lower]:
-                    scores[idx] = scores.get(idx, 0) + 1
-
-        # Return entries with enough keyword overlap, sorted by overlap count
-        matches = [
-            (self._entries[idx], count)
-            for idx, count in scores.items()
-            if count >= min_overlap
-        ]
-        matches.sort(key=lambda x: x[1], reverse=True)
-
-        return [m[0] for m in matches]
 
     def update_entry(self, index: int, **kwargs) -> None:
         """Update fields of a specific Q&A entry by index.
@@ -146,9 +111,6 @@ class QACache:
             "cached_count": len(self._entries),
         }
 
-    def set_generation_status(self, **kwargs) -> None:
-        """Update the generation progress status."""
-        self._generation_status.update(kwargs)
 
     def get_stats(self) -> dict:
         """Get statistics about the cached Q&A pairs."""

@@ -1,17 +1,11 @@
 """
 Context Engine — Resume, GitHub, and Custom Context Manager
 Stores and retrieves candidate context for AI answer generation.
-
-V2: Added Rolling Summarizer for long-interview memory preservation.
 """
 
 import logging
-from pathlib import Path
 from typing import Optional
 
-from groq import AsyncGroq
-
-import config
 import docstore
 import users
 from ai.prompts import CONTEXT_TEMPLATE
@@ -19,21 +13,9 @@ from ai.prompts import CONTEXT_TEMPLATE
 logger = logging.getLogger("vettly.ai.context")
 
 
-# ─── Rolling Summary Prompt ─────────────────────────────────
-ROLLING_SUMMARY_PROMPT = """You are a conversation memory manager. Summarize the following interview conversation turns into a dense, fact-preserving summary that an AI can use to maintain context.
-
-RULES:
-1. Preserve ALL specific details: project names, technologies, numbers, decisions mentioned.
-2. Keep the summary in third person ("The candidate discussed...", "The interviewer asked about...").
-3. Group related topics together.
-4. Maximum 300 words — be concise but complete.
-5. If there is an existing summary, MERGE the new turns into it without losing old information.
-
-OUTPUT: Return ONLY the merged summary text, no explanations."""
-
 # Optimized character budgets to keep total prompt processing under 500ms on Groq
 RESUME_BUDGET = 20000       # Complete resume + skills + experience
-CUSTOM_BUDGET = 35000       # Key prep data, company specifics, FAR Labs & stories
+CUSTOM_BUDGET = 35000       # Notes, job description, assignment and saved stories
 GITHUB_BUDGET = 12000       # Top 10 GitHub repos with concise overviews
 
 class ContextEngine:
@@ -54,9 +36,6 @@ class ContextEngine:
         self._custom: list[dict] = []
         self._structured: dict = {}  # Categorized context (projects, experience, skills, qa_bank, stories)
         self._assignment: dict = {}  # Company assignment/assessment (HIGHEST PRIORITY)
-        self._rolling_summary: str = ""  # Persistent memory of summarized old conversation turns
-        # built on first use: a client costs ~100 ms of CPU, and this engine is created for every request
-        self._groq = None
         self.load_context()
 
     def set_resume(self, parsed_resume: dict) -> None:
@@ -116,8 +95,7 @@ class ContextEngine:
         1. Resume — candidate's actual experience (highest priority)
         2. Custom/Structured context — user-provided prep data
         3. GitHub — supplementary project details
-        4. Rolling Summary — persistent memory from earlier in the interview
-        
+
         Each section is smart-truncated to fit within its budget.
         """
         resume_text = self._format_resume()
@@ -148,17 +126,9 @@ class ContextEngine:
             else:
                 all_custom = structured_text
 
-        # Inject rolling summary into custom context
-        if self._rolling_summary:
-            memory_block = f"\n\n=== INTERVIEW MEMORY (Earlier conversation summary) ===\n{self._rolling_summary}"
-            if all_custom:
-                all_custom += memory_block
-            else:
-                all_custom = memory_block.strip()
-
         # Smart truncation per section
         resume_truncated = resume_text[:RESUME_BUDGET] if resume_text else ""
-        custom_truncated = all_custom[:CUSTOM_BUDGET + 500] if all_custom else ""  # Extra budget for memory
+        custom_truncated = all_custom[:CUSTOM_BUDGET] if all_custom else ""
         github_truncated = github_text[:GITHUB_BUDGET] if github_text else ""
 
         # Log what's being fed to AI (for debugging)
@@ -166,8 +136,7 @@ class ContextEngine:
             f"Context budget [mode={context_mode}]: "
             f"resume={len(resume_truncated)}/{RESUME_BUDGET}, "
             f"custom={len(custom_truncated)}/{CUSTOM_BUDGET}, "
-            f"github={len(github_truncated)}/{GITHUB_BUDGET}, "
-            f"rolling_summary={len(self._rolling_summary)} chars"
+            f"github={len(github_truncated)}/{GITHUB_BUDGET}"
         )
 
         if resume_truncated:
@@ -196,9 +165,6 @@ class ContextEngine:
             custom=custom_truncated or "(No additional context)",
         )
 
-    def get_resume_text(self) -> str:
-        """Get the full raw resume text (for debugging)."""
-        return self._resume.get("raw_text", "")
 
     def get_resume_summary(self) -> Optional[str]:
         """Get a brief summary of the loaded resume."""
@@ -206,12 +172,6 @@ class ContextEngine:
             return None
         return self._resume.get("summary", "Resume loaded")
 
-    def get_github_summary(self) -> Optional[str]:
-        """Get a brief summary of imported GitHub data."""
-        if not self._github:
-            return None
-        repos = self._github.get("repos", [])
-        return f"{len(repos)} repos imported from @{self._github.get('username', 'unknown')}"
 
     def get_custom_contexts(self) -> list[dict]:
         """Get all custom context entries."""
@@ -252,7 +212,6 @@ class ContextEngine:
         self._custom = []
         self._structured = {}
         self._assignment = {}
-        self._rolling_summary = ""
         self._save()
         logger.info("All context cleared")
 
@@ -264,7 +223,6 @@ class ContextEngine:
         self._custom = data.get("custom", [])
         self._structured = data.get("structured", {})
         self._assignment = data.get("assignment", {})
-        self._rolling_summary = data.get("rolling_summary", "")
 
     def _save(self) -> None:
         """Persist this user's context."""
@@ -274,7 +232,6 @@ class ContextEngine:
             "custom": self._custom,
             "structured": self._structured,
             "assignment": self._assignment,
-            "rolling_summary": self._rolling_summary,
         })
 
     def _format_resume(self) -> str:
@@ -285,7 +242,6 @@ class ContextEngine:
         sections = []
 
         # Put raw_text first if structured sections are sparse
-        structured_keys = [k for k in self._resume.keys() if k != "raw_text"]
         has_good_structure = any(
             self._resume.get(k) for k in ["experience", "skills", "projects"]
         )
@@ -479,72 +435,3 @@ class ContextEngine:
                     parts.append("")
 
         return "\n".join(parts)
-
-    # ─── Rolling Summarizer ─────────────────────────────────────
-
-    async def summarize_dropped_turns(self, dropped_turns: list[dict]) -> None:
-        """
-        Summarize conversation turns that are being dropped from the sliding window.
-        Merges them into the persistent rolling summary.
-        
-        Called from main.py whenever transcript_history exceeds 20 turns.
-        
-        Args:
-            dropped_turns: List of {"speaker": "interviewer|candidate", "text": "..."}
-        """
-        if not dropped_turns:
-            return
-
-        # Format dropped turns into readable text
-        turn_lines = []
-        for turn in dropped_turns:
-            speaker = "Interviewer" if turn.get("speaker") == "interviewer" else "Candidate"
-            turn_lines.append(f"{speaker}: {turn.get('text', '')}")
-        new_turns_text = "\n".join(turn_lines)
-
-        # Build the summarization prompt
-        user_prompt = ""
-        if self._rolling_summary:
-            user_prompt = f"EXISTING SUMMARY:\n{self._rolling_summary}\n\nNEW TURNS TO MERGE:\n{new_turns_text}\n\nMerge these new turns into the existing summary. Preserve all old details."
-        else:
-            user_prompt = f"CONVERSATION TURNS:\n{new_turns_text}\n\nSummarize these interview turns."
-
-        try:
-            self._groq = self._groq or AsyncGroq(api_key=config.GROQ_API_KEY or "unconfigured")
-            response = await self._groq.chat.completions.create(
-                model=config.GROQ_MODEL,
-                messages=[
-                    {"role": "system", "content": ROLLING_SUMMARY_PROMPT},
-                    {"role": "user", "content": user_prompt},
-                ],
-                max_tokens=400,
-                temperature=0.3,  # Low temp for factual summarization
-            )
-
-            summary = response.choices[0].message.content.strip()
-            if summary:
-                self._rolling_summary = summary
-                self._save()
-                logger.info(f"🧠 Rolling summary updated ({len(summary)} chars, {len(dropped_turns)} turns absorbed)")
-            else:
-                logger.warning("Rolling summary generation returned empty")
-
-        except Exception as e:
-            logger.error(f"Rolling summary generation failed: {e}")
-            # Fallback: just append raw text to avoid total loss
-            fallback = "\n".join(f"- {t.get('speaker', '?')}: {t.get('text', '')[:100]}" for t in dropped_turns)
-            if self._rolling_summary:
-                self._rolling_summary += "\n" + fallback
-            else:
-                self._rolling_summary = fallback
-            self._save()
-
-    def get_rolling_summary(self) -> str:
-        """Get the current rolling summary."""
-        return self._rolling_summary
-
-    def clear_rolling_summary(self) -> None:
-        """Clear the rolling summary (e.g., when starting a new interview)."""
-        self._rolling_summary = ""
-        self._save()
-        logger.info("Rolling summary cleared")

@@ -1,8 +1,5 @@
 # Everything the hosted app needs, kept in step with ../pyproject.toml
 -r ../requirements.txt
 
-# Local extras: a faster server loop, live speech to text, screenshot reading
+# Local extra: a faster event loop and file watching for the dev server
 uvicorn[standard]>=0.30.0
-deepgram-sdk>=3.5.0
-google-generativeai>=0.7.0
-numpy>=1.26.0
