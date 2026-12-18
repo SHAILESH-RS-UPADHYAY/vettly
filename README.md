@@ -30,13 +30,16 @@ Vettly reads what you give it (your field and role, and if you have them a resum
 
 ## Screenshots
 
-<!-- Add these files to docs/images/, then replace this comment with the images:
-![Daybook](docs/images/daybook.png)
-![Prep Studio](docs/images/prep-studio.png)
-![Live Copilot](docs/images/copilot.png)
-![Mentor](docs/images/mentor.png)
-![Key Ring](docs/images/key-ring.png)
-![Sign in](docs/images/sign-in.png)
+<!-- When the six files in docs/images/ exist (see docs/images/README.md), delete this comment line, the closing
+one below, and the "coming soon" line.
+| | |
+|---|---|
+| ![Daybook](docs/images/daybook.png) | ![Prep Studio](docs/images/prep-studio.png) |
+| Daybook | Prep Studio |
+| ![Live Copilot](docs/images/copilot.png) | ![Mentor](docs/images/mentor.png) |
+| Live Copilot | Mentor |
+| ![Key Ring](docs/images/key-ring.png) | ![Sign in](docs/images/sign-in.png) |
+| Key Ring | Sign in |
 -->
 Screenshots are coming soon.
 
