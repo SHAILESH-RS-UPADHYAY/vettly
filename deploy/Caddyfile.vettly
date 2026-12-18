@@ -10,6 +10,11 @@ vettly.80-225-226-224.sslip.io {
 		>Referrer-Policy strict-origin-when-cross-origin
 	}
 
+	# the app reads an upload into memory before its own 10 MB check
+	request_body {
+		max_size 11MB
+	}
+
 	# header_down touches only the app's own answers: a 502 during a restart is never cached for a year
 	@immutable expression `path('/vendor/*') || (path('/css/*', '/js/*', '/icons/*') && query({'v': '*'}))`
 	reverse_proxy @immutable 127.0.0.1:8001 {

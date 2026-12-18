@@ -36,6 +36,8 @@ WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if config.HOSTED and users.auth_enabled() and not config.DATABASE_URL:
+        raise RuntimeError("DATABASE_URL is not set: accounts would be written to files on this server")
     for problem in config.validate_config():
         logger.warning(problem)
     storage = (

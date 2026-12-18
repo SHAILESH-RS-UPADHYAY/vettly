@@ -26,4 +26,12 @@ with TestClient(main.app) as client:
     assert client.get("/api/config").json() == {"auth": "none"}
     assert users.authenticate("") == "local"
 
+# sign-in without a database must not start: people would find empty accounts
+config.HOSTED, config.CLERK_PUBLISHABLE_KEY = True, "pk_test_x"
+try:
+    with TestClient(main.app):
+        raise AssertionError("started without DATABASE_URL")
+except RuntimeError as e:
+    assert "DATABASE_URL" in str(e), e
+
 print("hosted guard check passed")
