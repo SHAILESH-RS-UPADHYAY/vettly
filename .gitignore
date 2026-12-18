@@ -1,5 +1,5 @@
 # ── Secrets: never committed ──
-# Real keys live in backend/.env (copy backend/.env.example); `vercel env pull` writes .env.* files
+# Real keys live in backend/.env (local) and .env.production (server); only the examples are committed
 .env
 .env.*
 !.env.example
@@ -21,8 +21,14 @@ venv/
 .venv/
 env/
 
-# ── Logs ──
+# ── Logs, local databases, build output ──
 *.log
+*.db
+*.sqlite
+*.sqlite3
+build/
+dist/
+*.egg-info/
 
 # ── Editors, OS and local tools ──
 .DS_Store
