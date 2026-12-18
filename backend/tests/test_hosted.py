@@ -6,7 +6,7 @@ from pathlib import Path
 
 os.environ.pop("VERCEL", None)
 # empty, not removed: backend/.env must not fill them back in
-os.environ.update(HOSTED="1", CLERK_PUBLISHABLE_KEY="", NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="", DATABASE_URL="")
+os.environ.update(HOSTED="True", CLERK_PUBLISHABLE_KEY="", NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="", DATABASE_URL="")
 
 from fastapi.testclient import TestClient  # noqa: E402
 

@@ -74,7 +74,7 @@ CLERK_AUTHORIZED_PARTIES = [o.strip() for o in os.getenv("CLERK_AUTHORIZED_PARTI
 DATABASE_URL = os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL", "")
 ON_VERCEL = bool(os.getenv("VERCEL"))
 # A public deployment: without Clerk keys it refuses requests instead of sharing the single local profile
-HOSTED = ON_VERCEL or os.getenv("HOSTED") == "1"
+HOSTED = ON_VERCEL or os.getenv("HOSTED", "").strip().lower() in ("1", "true", "yes")
 
 # ─── File Paths ──────────────────────────────────────────────
 UPLOADS_DIR = BACKEND_DIR / "uploads"
