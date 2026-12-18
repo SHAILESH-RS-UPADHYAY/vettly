@@ -73,6 +73,8 @@ CLERK_AUTHORIZED_PARTIES = [o.strip() for o in os.getenv("CLERK_AUTHORIZED_PARTI
 # Postgres from the Neon integration. Unset = JSON files in context_store/
 DATABASE_URL = os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL", "")
 ON_VERCEL = bool(os.getenv("VERCEL"))
+# A public deployment: without Clerk keys it refuses requests instead of sharing the single local profile
+HOSTED = ON_VERCEL or os.getenv("HOSTED") == "1"
 
 # ─── File Paths ──────────────────────────────────────────────
 UPLOADS_DIR = BACKEND_DIR / "uploads"

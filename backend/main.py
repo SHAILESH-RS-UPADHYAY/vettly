@@ -99,6 +99,12 @@ for module in (account, context, prep, bento, copilot, mentor, history):
     app.include_router(module.router)
 
 
+@app.get("/healthz", include_in_schema=False)
+async def healthz():
+    """Is the process up? No database and no sign-in, so a monitor can call it often."""
+    return {"ok": True}
+
+
 @app.get("/", include_in_schema=False)
 @app.get("/index.html", include_in_schema=False)
 async def app_page(request: Request):

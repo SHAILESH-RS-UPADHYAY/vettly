@@ -1,0 +1,22 @@
+# Vettly's own site block. Copy it to /etc/caddy/vettly.caddy (the caddy user can't read home folders), then
+# add one line at the end of the main Caddyfile:
+#   import /etc/caddy/vettly.caddy
+# Headers and cache rules match vercel.json.
+vettly.80-225-226-224.sslip.io {
+	# ">" replaces the copy the app sends, so each header goes out once
+	header {
+		>X-Content-Type-Options nosniff
+		>X-Frame-Options DENY
+		>Referrer-Policy strict-origin-when-cross-origin
+	}
+
+	# header_down touches only the app's own answers: a 502 during a restart is never cached for a year
+	@immutable expression `path('/vendor/*') || (path('/css/*', '/js/*', '/icons/*') && query({'v': '*'}))`
+	reverse_proxy @immutable 127.0.0.1:8001 {
+		header_down Cache-Control "public, max-age=31536000, immutable"
+	}
+
+	reverse_proxy 127.0.0.1:8001 {
+		flush_interval -1
+	}
+}

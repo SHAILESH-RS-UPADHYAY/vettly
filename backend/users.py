@@ -53,7 +53,7 @@ _jwks = None
 def authenticate(header: str) -> str:
     """Verify the request's Clerk session token and remember whose request this is."""
     if not auth_enabled():
-        if config.ON_VERCEL:  # a public deployment without sign-in would be one profile shared by everyone
+        if config.HOSTED:  # a public deployment without sign-in would be one profile shared by everyone
             raise AuthError("Sign-in isn't set up on this deployment yet", 503)
         _user.set(LOCAL_USER)
         return LOCAL_USER

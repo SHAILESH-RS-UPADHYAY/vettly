@@ -3,6 +3,7 @@
 .env
 .env.*
 !.env.example
+!.env.production.example
 
 # ── Your data stays on your machine ──
 # The local stores (profile, chats, answers), uploaded resumes and recordings
