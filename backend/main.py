@@ -1,6 +1,6 @@
 """Vettly's FastAPI app: middleware, the feature routers, the app page and the static files of web/.
 
-Run locally with `python main.py` from backend/. On Vercel, api/index.py imports `app` from here.
+Run locally with `python main.py` from backend/. On the server, uvicorn runs `main:app` (deploy/ecosystem.config.cjs).
 """
 
 import asyncio

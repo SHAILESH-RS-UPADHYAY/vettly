@@ -2,7 +2,7 @@
 Doc Store — where each user's documents live.
 
 Every store in Vettly keeps one JSON document per user (context, about_me, chat_history, qa_cache, ...).
-- DATABASE_URL set (Postgres, e.g. Neon on Vercel): one row per (user, document) in the user_docs table.
+- DATABASE_URL set (Postgres, e.g. Neon): one row per (user, document) in the user_docs table.
 - DATABASE_URL=sqlite:///path: the same table in SQLite (tests and offline runs).
 - Neither: JSON files in context_store/, exactly where the single-user app always kept them.
 """

@@ -2,8 +2,7 @@
 Copy your local Vettly data (backend/context_store/*.json) into your account on the hosted site.
 
 1. Sign up on the hosted site with your email, so Clerk knows who you are.
-2. Pull the hosted settings (needs DATABASE_URL and CLERK_SECRET_KEY):
-       vercel env pull backend/.env.hosted
+2. Put DATABASE_URL and CLERK_SECRET_KEY in backend/.env.hosted (gitignored).
 3. From the repo root:
        python scripts/import_local_data.py --email you@example.com
 Nothing in your account is replaced unless you pass --force. Your local files are only read.
@@ -49,7 +48,7 @@ def main() -> None:
     db = env.get("DATABASE_URL") or env.get("POSTGRES_URL")
     secret = env.get("CLERK_SECRET_KEY")
     if not db or not secret:
-        sys.exit(f"{args.env} needs DATABASE_URL and CLERK_SECRET_KEY (run: vercel env pull backend/.env.hosted)")
+        sys.exit(f"{args.env} needs DATABASE_URL and CLERK_SECRET_KEY")
     os.environ["DATABASE_URL"] = db
 
     query = urllib.parse.urlencode({"email_address": args.email})
