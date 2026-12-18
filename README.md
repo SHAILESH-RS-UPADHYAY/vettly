@@ -183,7 +183,6 @@ vettly/
 │   ├── config.py            Settings, read from backend/.env (template: .env.example)
 │   ├── ai/                  Prompts, answer writing and checking, the provider router
 │   ├── context/             Resume and GitHub readers, the question cache
-│   ├── stt/                 Speech to text for the Live Copilot
 │   ├── tests/               python -m tests (from backend/) runs every file
 │   └── context_store/       Your local data (never committed; context.example.json shows the shape)
 ├── api/index.py             Vercel's entry point: hands every request to the backend app
