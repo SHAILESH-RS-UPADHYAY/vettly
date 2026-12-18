@@ -1,7 +1,7 @@
 # Vettly's own site block. Copy it to /etc/caddy/vettly.caddy (the caddy user can't read home folders), then
 # add one line at the end of the main Caddyfile:
 #   import /etc/caddy/vettly.caddy
-# Headers and cache rules match vercel.json.
+# Security headers and the long cache for versioned files.
 vettly.80-225-226-224.sslip.io {
 	# ">" replaces the copy the app sends, so each header goes out once
 	header {
