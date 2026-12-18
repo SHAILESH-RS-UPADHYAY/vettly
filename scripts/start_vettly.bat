@@ -1,18 +1,10 @@
 @echo off
 chcp 65001 >nul
-title Vettly - AI Career Architect ^& Prep Studio
-cls
-echo.
-echo   ==============================================================
-echo     VETTLY - AI CAREER ARCHITECT ^& TECHNICAL PREP STUDIO
-echo   ==============================================================
-echo     Dashboard URL  : http://127.0.0.1:8766
-echo     API Telemetry  : http://127.0.0.1:8766/api/health
-echo     Auto-Browser   : Enabled (Opening in default browser...)
-echo   ==============================================================
+title Vettly
+echo Vettly is starting on http://127.0.0.1:8766 and will open in your browser.
 echo.
 
-REM Ensure port 8766 is free if a previous Vettly instance was left open
+REM Free port 8766 in case an earlier run is still holding it
 powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-NetTCPConnection -LocalPort 8766 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }" >nul 2>&1
 
 cd /d "%~dp0..\backend"

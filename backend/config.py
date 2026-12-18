@@ -87,12 +87,12 @@ for directory in [UPLOADS_DIR, CONTEXT_STORE_DIR]:
 
 
 def get_active_llm_provider() -> str:
-    """Return the active LLM provider based on configured API keys."""
+    """The provider the router tries first: Gemini, Groq, Claude, then OpenAI, whichever has a key."""
     for name, provider in (
-        ("ANTHROPIC_API_KEY", "claude"),
         ("GEMINI_API_KEY", "gemini"),
-        ("OPENAI_API_KEY", "openai"),
         ("GROQ_API_KEY", "groq"),
+        ("ANTHROPIC_API_KEY", "claude"),
+        ("OPENAI_API_KEY", "openai"),
     ):
         key = __getattr__(name)
         if key and not key.startswith("your_"):

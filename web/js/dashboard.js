@@ -417,21 +417,6 @@ async function restoreSetupState() {
                 if (titleInput) titleInput.value = jdData.title || '';
                 if (companyInput) companyInput.value = jdData.company || '';
                 if (detailsInput) detailsInput.value = jdData.details || '';
-                
-                // Mark checklist if details exist
-                updateChecklist('check-resume', true);
-            }
-        }
-
-        // We could also fetch status to mark other items
-        const statusRes = await fetch(`${API_BASE}/status`);
-        if (statusRes.ok) {
-            const status = await statusRes.json();
-            if (status.resume_loaded) {
-                updateChecklist('check-resume', true);
-            }
-            if (status.github_loaded) {
-                updateChecklist('check-github', true);
             }
         }
     } catch (e) {
@@ -1476,7 +1461,6 @@ async function uploadResume(file) {
             document.getElementById('resume-filename').textContent = file.name;
             renderResumeTags(data.parsed_sections);
             uploadZone.classList.add('hidden');
-            updateChecklist('check-resume', true);
             document.getElementById('autofill-bar').style.display = '';
         } else { uploadZone.querySelector('p').textContent = 'Upload failed: ' + (data.error || 'Unknown'); }
     } catch (e) { uploadZone.querySelector('p').textContent = 'Upload error: ' + e.message; }
@@ -1599,7 +1583,6 @@ document.getElementById('github-import-btn')?.addEventListener('click', async ()
         if (data.status === 'success') {
             statusEl.textContent = `Imported ${data.repos_imported} repos from @${username}`;
             statusEl.style.background = 'rgba(80,208,128,0.1)'; statusEl.style.color = '#50d080';
-            updateChecklist('check-github', true);
         } else { statusEl.textContent = '' + (data.error || 'Failed'); statusEl.style.color = '#ef4444'; }
     } catch (e) { statusEl.textContent = '' + e.message; statusEl.style.color = '#ef4444'; }
     finally { importBtn.disabled = false; }
@@ -2047,24 +2030,27 @@ async function checkServerConnection() {
     const telemetryPing = document.getElementById('telemetry-ping');
     const telemetryEngine = document.getElementById('telemetry-engine');
 
-    if (statusText) statusText.textContent = 'Pinging engine daemon...';
+    if (statusText) statusText.textContent = 'Checking…';
     const t0 = performance.now();
     try {
         const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
         const pingTime = Math.round(performance.now() - t0);
         const data = await res.json();
         if (data.status === 'running') {
-            if (statusText) statusText.textContent = `Connected — ${data.name} v${data.version}`;
+            if (statusText) statusText.textContent = `Connected to ${data.name} v${data.version}`;
             if (statusDot) { statusDot.className = 'status-dot online'; }
             if (statusPill) {
                 statusPill.className = 'badge-pill badge-pill-emerald pulse-dot';
                 statusPill.innerHTML = '<span class="badge-dot"></span>SERVER ONLINE';
             }
-            if (telemetryPing) telemetryPing.innerHTML = `<svg class="i em-i" aria-hidden="true"><use href="#i-lightning"/></svg>${pingTime}ms ping`;
+            if (telemetryPing) telemetryPing.innerHTML = `<svg class="i em-i" aria-hidden="true"><use href="#i-lightning"/></svg>${pingTime} ms`;
             if (telemetryEngine) telemetryEngine.textContent = `${data.name} v${data.version}`;
+            const provider = document.getElementById('telemetry-provider');
+            if (provider) provider.textContent = { gemini: 'Gemini', groq: 'Groq', claude: 'Claude', openai: 'OpenAI' }[data.provider] || 'No key set';
+            const context = document.getElementById('telemetry-context');
+            if (context) context.textContent = data.context_loaded ? 'Loaded' : 'Empty';
             if (sidebarDot) { sidebarDot.className = 'status-dot online'; }
             if (sidebarLabel) sidebarLabel.textContent = 'Online';
-            updateChecklist('check-server', true);
         } else {
             if (statusText) statusText.textContent = 'Unexpected response';
             if (statusDot) { statusDot.className = 'status-dot offline'; }
@@ -2082,37 +2068,6 @@ async function checkServerConnection() {
         }
         if (sidebarDot) sidebarDot.className = 'status-dot offline';
         if (sidebarLabel) sidebarLabel.textContent = 'Offline';
-        updateChecklist('check-server', false);
-    }
-}
-
-function updateChecklist(id, done) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    if (id === 'check-resume') {
-        el.className = done ? 'badge-pill badge-pill-emerald' : 'badge-pill badge-pill-slate';
-        el.innerHTML = done ? '<span class="badge-dot"></span>PARSED' : '<span class="badge-dot"></span>PENDING';
-    } else if (id === 'check-github') {
-        el.className = done ? 'badge-pill badge-pill-emerald' : 'badge-pill badge-pill-slate';
-        el.innerHTML = done ? '<span class="badge-dot"></span>INDEXED' : '<span class="badge-dot"></span>PENDING';
-    } else if (id === 'check-server') {
-        el.className = done ? 'badge-pill badge-pill-emerald' : 'badge-pill badge-pill-rose';
-        el.innerHTML = done ? '<span class="badge-dot"></span>CONNECTED' : '<span class="badge-dot"></span>OFFLINE';
-    } else if (id === 'check-overlay') {
-        el.className = done ? 'badge-pill badge-pill-emerald' : 'badge-pill badge-pill-orange';
-        el.innerHTML = done ? '<span class="badge-dot"></span>SYNCED' : '<span class="badge-dot"></span>PENDING';
-    }
-
-    // Update overall checklist progress pill
-    const resumeDone = document.getElementById('check-resume')?.classList.contains('badge-pill-emerald');
-    const githubDone = document.getElementById('check-github')?.classList.contains('badge-pill-emerald');
-    const serverDone = document.getElementById('check-server')?.classList.contains('badge-pill-emerald');
-    const overlayDone = document.getElementById('check-overlay')?.classList.contains('badge-pill-emerald');
-    const count = [resumeDone, githubDone, serverDone, overlayDone].filter(Boolean).length;
-    const progressPill = document.getElementById('checklist-progress-pill');
-    if (progressPill) {
-        progressPill.innerHTML = `<span class="badge-dot"></span>${count}/4 READY`;
-        progressPill.className = count === 4 ? 'badge-pill badge-pill-emerald' : 'badge-pill badge-pill-orange';
     }
 }
 
@@ -2153,7 +2108,6 @@ window.addEventListener('DOMContentLoaded', () => {
                 renderResumeTags(typeof data.resume === 'object' && data.resume ? Object.keys(data.resume) : []);
                 const uz = document.getElementById('upload-zone');
                 if (uz) uz.classList.add('hidden');
-                updateChecklist('check-resume', true);
             }
 
             // If GitHub exists
@@ -2162,7 +2116,6 @@ window.addEventListener('DOMContentLoaded', () => {
                 if (guser) guser.value = data.github.username;
                 const gbtn = document.getElementById('github-fetch-btn');
                 if (gbtn) gbtn.textContent = 'Synced';
-                updateChecklist('check-github', true);
                 
                 const gs = document.getElementById('github-status');
                 if (gs) {
@@ -2221,7 +2174,6 @@ window.addEventListener('DOMContentLoaded', () => {
                     if (charCountEl) charCountEl.textContent = `${jdata.description.length.toLocaleString()} characters`;
                     renderJdChips(jdata.description);
                     setJdState('saved');
-                    updateChecklist('check-overlay', true);
                 }
             }
         } catch (e) { /* silent */ }

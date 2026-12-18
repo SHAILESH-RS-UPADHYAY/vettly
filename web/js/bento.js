@@ -20,7 +20,7 @@ const Bento = (() => {
     const PLATES = ['#c8372d', '#d9a21b', '#8a9099', '#232326', '#2f4a78', '#5f7f63'];
     const plateOf = track => PLATES[Math.max(0, Object.keys(TRACKS).indexOf(track)) % PLATES.length];
     let openId = null, uid = 0, ready = false, profile = {}, packs = null, fresh = null, TRACKS = {}, LESSONS = [];
-    // topics of one's own ("LLMs", "Kubernetes"): kept on the account, each its own track "t:slug" (main.py /api/bento/topics)
+    // topics of one's own ("LLMs", "Kubernetes"): kept on the account, each its own track "t:slug" (routers/bento.py, /api/bento/topics)
     let mine = [], mineReady = false, adding = null;
     const writing = new Map();   // slug → the request writing that topic's lessons in full
     const find = id => LESSONS.find(l => l.id === id);

@@ -11,7 +11,6 @@
 const PrepKit = (() => {
     const $ = id => document.getElementById(id);
     const calm = () => Motion.calm();
-    const ico = n => `<svg aria-hidden="true"><use href="#i-${n}"/></svg>`;
     let subjects = [], subject = '', level = 'medium', tab = 'qa';
     let suggested = [], kitRole = '';   // the role kit: subjects the AI suggests for this field and role
 
@@ -21,17 +20,17 @@ const PrepKit = (() => {
     function paintSubjects() {
         if (subject && !subjects.includes(subject)) subject = '';
         const lab = $('lab-subjects');
-        if (lab) lab.innerHTML = `<button type="button" class="sub-chip" data-sub="" aria-pressed="${!subject}" style="--i:0">${ico('all')}Any</button>`
+        if (lab) lab.innerHTML = `<button type="button" class="sub-chip" data-sub="" aria-pressed="${!subject}" style="--i:0">${icon('all')}Any</button>`
             + subjects.map((s, i) => `<button type="button" class="sub-chip" data-sub="${escapeHtml(s)}" aria-pressed="${s === subject}" style="--i:${i + 1}">${escapeHtml(s)}</button>`).join('')
-            + (subjects.length < MAX ? `<button type="button" class="sub-chip sub-add" data-sub-add style="--i:${subjects.length + 1}">${ico('plus')}Add</button>` : '')
-            + (subjects.length < MAX && ideasLeft().length ? `<span class="sub-try"><small>Try</small>${ideasLeft().slice(0, 3).map(s => `<button type="button" class="sub-idea" data-sub-idea="${escapeHtml(s.name)}" title="${escapeHtml(s.why)}">${ico('plus')}${escapeHtml(s.name)}</button>`).join('')}</span>` : '');
+            + (subjects.length < MAX ? `<button type="button" class="sub-chip sub-add" data-sub-add style="--i:${subjects.length + 1}">${icon('plus')}Add</button>` : '')
+            + (subjects.length < MAX && ideasLeft().length ? `<span class="sub-try"><small>Try</small>${ideasLeft().slice(0, 3).map(s => `<button type="button" class="sub-idea" data-sub-idea="${escapeHtml(s.name)}" title="${escapeHtml(s.why)}">${icon('plus')}${escapeHtml(s.name)}</button>`).join('')}</span>` : '');
         const belt = $('toolbelt-subjects');
         if (belt) belt.innerHTML = subjects.length
-            ? subjects.map((s, i) => `<span class="sub-chip sub-own" style="--i:${i}">${escapeHtml(s)}<button type="button" data-sub-remove="${escapeHtml(s)}" aria-label="Remove ${escapeHtml(s)}">${ico('x-bold')}</button></span>`).join('')
+            ? subjects.map((s, i) => `<span class="sub-chip sub-own" style="--i:${i}">${escapeHtml(s)}<button type="button" data-sub-remove="${escapeHtml(s)}" aria-label="Remove ${escapeHtml(s)}">${icon('x-bold')}</button></span>`).join('')
             : '<span class="sub-none">None yet. Add the subjects your interviews touch.</span>';
         const ideas = $('subject-ideas');
-        if (ideas) ideas.innerHTML = subjects.length >= MAX ? '' : (suggested.length ? `<span class="sub-ideas-label">${ico('briefcase')}Asked in ${escapeHtml(kitRole)} interviews</span>` : '')
-            + ideasLeft().slice(0, 8).map((s, i) => `<button type="button" class="sub-idea" style="--i:${i}" data-sub-idea="${escapeHtml(s.name)}" title="${escapeHtml(s.why)}">${ico('plus')}${escapeHtml(s.name)}</button>`).join('');
+        if (ideas) ideas.innerHTML = subjects.length >= MAX ? '' : (suggested.length ? `<span class="sub-ideas-label">${icon('briefcase')}Asked in ${escapeHtml(kitRole)} interviews</span>` : '')
+            + ideasLeft().slice(0, 8).map((s, i) => `<button type="button" class="sub-idea" style="--i:${i}" data-sub-idea="${escapeHtml(s.name)}" title="${escapeHtml(s.why)}">${icon('plus')}${escapeHtml(s.name)}</button>`).join('');
         const n = $('subjects-count'); if (n) n.textContent = subjects.length;
     }
     // what is left to suggest: the role kit when the AI has written one, the plain list otherwise
@@ -100,7 +99,7 @@ const PrepKit = (() => {
             <div class="forge-sheet" aria-hidden="true">
                 <span class="forge-tape"></span>
                 <i class="forge-line" style="--w:92%;--k:0"></i><i class="forge-line" style="--w:78%;--k:1"></i><i class="forge-line" style="--w:86%;--k:2"></i><i class="forge-line" style="--w:52%;--k:3"></i>
-                <span class="forge-nib">${ico('pen')}</span>
+                <span class="forge-nib">${icon('pen')}</span>
             </div>
             <div class="forge-side">
                 <b class="forge-title">${escapeHtml(title)}${about ? ` on <em>${escapeHtml(about)}</em>` : category ? ` · <em>${escapeHtml(category)}</em>` : ''}</b>
@@ -144,7 +143,7 @@ const PrepKit = (() => {
         const qa = $('prep-qa-panel'), mcq = $('mcq-panel');
         qa.hidden = tab !== 'qa'; mcq.hidden = tab !== 'mcq';
         const btn = $('prep-generate-btn');
-        if (btn) { labelQa ||= btn.innerHTML; btn.innerHTML = tab === 'mcq' ? `${ico('cards')}<span>Deal 5 MCQs</span>` : labelQa; }
+        if (btn) { labelQa ||= btn.innerHTML; btn.innerHTML = tab === 'mcq' ? `${icon('cards')}<span>Deal 5 MCQs</span>` : labelQa; }
         if (tab === 'mcq') ensureMcqs().then(() => paintDeck({ enter: !quiet }));
         const shown = tab === 'mcq' ? mcq : qa;
         if (!quiet && !calm()) shown.animate([{ opacity: 0, transform: `translateX(${tab === 'mcq' ? 26 : -26}px)` }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
@@ -183,14 +182,14 @@ const PrepKit = (() => {
     const STRIKE = '<svg class="opt-strike" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M3 23 C28 16, 70 27, 97 18" pathLength="1"/></svg>';
 
     function cardHtml(m) {
-        const n = mcqs.indexOf(m) + 1, [, catLabel, tone, icon] = prepCat(m.category), [, diffLabel, dots] = prepDiff(m.difficulty);
+        const n = mcqs.indexOf(m) + 1, [, catLabel, tone, glyph] = prepCat(m.category), [, diffLabel, dots] = prepDiff(m.difficulty);
         const answered = m.pick != null, state = !answered ? 'open' : isRight(m) ? 'right' : 'wrong';
         return `<article class="mcq-card" data-id="${m.id}" data-state="${state}" aria-labelledby="mcq-q-${m.id}">
             <header class="mcq-head">
                 <span class="mcq-no">No. ${String(n).padStart(2, '0')}</span>
-                <span class="tone-pill" data-tone="${tone}">${ico(icon)}${escapeHtml(catLabel)}</span>
+                <span class="tone-pill" data-tone="${tone}">${icon(glyph)}${escapeHtml(catLabel)}</span>
                 <span class="q-diff" title="Toughness: ${diffLabel}">${[1, 2, 3].map(d => `<i class="${d <= dots ? 'on' : ''}"></i>`).join('')}<span>${diffLabel}</span></span>
-                ${m.subject ? `<span class="q-subject">${ico('books')}${escapeHtml(m.subject)}</span>` : ''}
+                ${m.subject ? `<span class="q-subject">${icon('books')}${escapeHtml(m.subject)}</span>` : ''}
             </header>
             <h3 class="mcq-q" id="mcq-q-${m.id}">${escapeHtml(m.question)}</h3>
             <ol class="mcq-opts">${m.options.map((o, i) => `<li style="--i:${i}"><button type="button" class="mcq-opt${m.pick === i ? ' is-pick' : ''}${answered && m.answer === i ? ' is-right' : ''}" data-pick="${i}"${answered ? ' disabled' : ''}>
@@ -217,19 +216,19 @@ const PrepKit = (() => {
             <div class="mcq-fan" aria-hidden="true"><i>A</i><i>B</i><i>C</i><i>D</i></div>
             <h3>Deal yourself a round</h3>
             <p>Five quick questions, four choices each, at the toughness and subject you pick above. Fill the bubble, get the stamp, keep the streak.</p>
-            <button type="button" class="btn btn-primary" data-mcq="deal">${ico('cards')}Deal my first 5</button>
+            <button type="button" class="btn btn-primary" data-mcq="deal">${icon('cards')}Deal my first 5</button>
         </div>`;
     }
     function endHtml() {
         const right = mcqs.filter(isRight).length, wrong = mcqs.filter(isWrong).length, done = right + wrong, pct = done ? Math.round(right / done * 100) : 0;
-        if (view === 'missed' && !wrong) return `<div class="mcq-report"><span class="mcq-grade" data-g="a">Clean</span><h3>Nothing missed</h3><p>Every card you have answered is right.</p><div class="mcq-report-go"><button type="button" class="btn btn-primary" data-mcq="deal">${ico('cards')}Deal 5 more</button></div></div>`;
+        if (view === 'missed' && !wrong) return `<div class="mcq-report"><span class="mcq-grade" data-g="a">Clean</span><h3>Nothing missed</h3><p>Every card you have answered is right.</p><div class="mcq-report-go"><button type="button" class="btn btn-primary" data-mcq="deal">${icon('cards')}Deal 5 more</button></div></div>`;
         const grade = pct >= 90 ? ['A+', 'a', 'Sharp. Raise the toughness.'] : pct >= 75 ? ['A', 'a', 'Strong round.'] : pct >= 50 ? ['B', 'b', 'Getting there. Clear the missed pile.'] : ['C', 'c', 'Worth another pass: retry the missed ones.'];
         return `<div class="mcq-report">
             <span class="mcq-grade" data-g="${grade[1]}">${grade[0]}</span>
             <h3>${right} of ${done} right</h3><p>${grade[2]}</p>
             <div class="mcq-report-go">
-                ${wrong ? `<button type="button" class="btn btn-secondary" data-mcq="retry">${ico('refresh')}Retry the ${wrong} missed</button>` : ''}
-                <button type="button" class="btn btn-primary" data-mcq="deal">${ico('cards')}Deal 5 more</button>
+                ${wrong ? `<button type="button" class="btn btn-secondary" data-mcq="retry">${icon('refresh')}Retry the ${wrong} missed</button>` : ''}
+                <button type="button" class="btn btn-primary" data-mcq="deal">${icon('cards')}Deal 5 more</button>
             </div>
             <button type="button" class="mcq-clear" data-mcq="clear">Clear the whole deck</button>
         </div>`;
@@ -247,11 +246,11 @@ const PrepKit = (() => {
         panel.innerHTML = `${slipHtml()}<div class="mcq-forge-slot" id="mcq-forge"></div>
             <div class="mcq-deck" data-left="${Math.min(left, 2)}">${m ? `<i class="mcq-ghost g2"></i><i class="mcq-ghost g1"></i>${cardHtml(m)}` : endHtml()}</div>
             ${m ? `<footer class="mcq-foot">
-                <span class="mcq-pile" data-pile="wrong">${ico('refresh')}<b class="num">${wrong}</b><small>Review</small></span>
-                <button type="button" class="btn btn-primary mcq-next" data-mcq="next"${m.pick == null ? ' disabled' : ''}>${m.pick != null && m.pick !== m.answer && view !== 'todo' ? 'Next card' : 'Next card'}${ico('caret-right')}</button>
-                <span class="mcq-pile" data-pile="right">${ico('check-bold')}<b class="num">${right}</b><small>Got it</small></span>
+                <span class="mcq-pile" data-pile="wrong">${icon('refresh')}<b class="num">${wrong}</b><small>Review</small></span>
+                <button type="button" class="btn btn-primary mcq-next" data-mcq="next"${m.pick == null ? ' disabled' : ''}>${m.pick != null && m.pick !== m.answer && view !== 'todo' ? 'Next card' : 'Next card'}${icon('caret-right')}</button>
+                <span class="mcq-pile" data-pile="right">${icon('check-bold')}<b class="num">${right}</b><small>Got it</small></span>
             </footer>
-            <p class="mcq-keys">${m.pick != null ? `<button type="button" class="mcq-again" data-mcq="again">${ico('refresh')}Try this card again</button>` : 'Tap a bubble, or press <kbd>A</kbd>–<kbd>D</kbd>'}</p>` : ''}
+            <p class="mcq-keys">${m.pick != null ? `<button type="button" class="mcq-again" data-mcq="again">${icon('refresh')}Try this card again</button>` : 'Tap a bubble, or press <kbd>A</kbd>–<kbd>D</kbd>'}</p>` : ''}
             <span class="sr-only" aria-live="polite" id="mcq-say"></span>`;
         panel.querySelectorAll('.seg').forEach(Motion.watchSeg);
         const card = panel.querySelector('.mcq-card');
@@ -296,7 +295,7 @@ const PrepKit = (() => {
             if (ok) setTimeout(() => Motion.burst(stamp, streak && streak % 5 === 0 ? 26 : 14, ['var(--ok)', 'var(--accent-2)', 'var(--c-sys)', 'var(--c-beh)']), 640);
         }
         const next = panel.querySelector('.mcq-next'); next.disabled = false;
-        const keys = panel.querySelector('.mcq-keys'); if (keys) keys.innerHTML = `<button type="button" class="mcq-again" data-mcq="again">${ico('refresh')}Try this card again</button>`;
+        const keys = panel.querySelector('.mcq-keys'); if (keys) keys.innerHTML = `<button type="button" class="mcq-again" data-mcq="again">${icon('refresh')}Try this card again</button>`;
         refreshSlip();
         if (!calm()) panel.querySelector(`[data-pile="${ok ? 'right' : 'wrong'}"]`)?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.22)' }, { transform: 'scale(1)' }], { duration: 420, delay: 700, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' });
         if (!Motion.focusField(next)) next.focus({ preventScroll: true });

@@ -16,16 +16,6 @@ logger = logging.getLogger("vettly.context")
 router = APIRouter()
 
 
-@router.get("/status")
-async def get_status():
-    """Which sources the candidate has added, for the setup checklist."""
-    return {
-        "context_loaded": context_engine.has_context(),
-        "resume_loaded": context_engine.has_resume(),
-        "github_loaded": context_engine.has_github(),
-    }
-
-
 @router.post("/upload/resume")
 async def upload_resume(file: UploadFile = File(...)):
     """Upload and parse a resume (PDF or DOCX)."""

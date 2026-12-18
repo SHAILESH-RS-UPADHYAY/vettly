@@ -188,7 +188,7 @@ vettly/
 │   └── context_store/       Your local data (never committed; context.example.json shows the shape)
 ├── api/index.py             Vercel's entry point: hands every request to the backend app
 ├── scripts/                 Local tools: start_vettly.bat, stop_vettly.bat, import_local_data.py
-├── docs/                    TRACKER.md (what changed, phase by phase) and the README's figures
+├── docs/images/             The figures in this README
 ├── requirements.txt         What the hosted app installs (pyproject.toml mirrors it for Vercel)
 └── vercel.json              Region, security headers and caching
 ```

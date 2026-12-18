@@ -30,6 +30,7 @@ Thumbs.db
 .idea/
 .vercel/
 .claude/
+CLAUDE.md
 .hallmark/
 .playwright-mcp/
 

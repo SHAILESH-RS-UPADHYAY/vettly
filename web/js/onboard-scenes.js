@@ -8,7 +8,6 @@
  * a stop function. Every scene's resting markup is its finished frame, so Calm mode and reduced motion simply skip play().
  */
 const OnboardScenes = (() => {
-    const ic = (name, cls = '') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
     const MARK = `<svg class="sc-mark" viewBox="0 0 32 32" aria-hidden="true"><path class="d" d="M16 2l5 5-5 5-5-5z"/><path class="d" d="M25 11l5 5-5 5-5-5z"/><path class="d" d="M16 20l5 5-5 5-5-5z"/><path class="d" d="M7 11l5 5-5 5-5-5z"/></svg>`;
     const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || !!window.Motion?.calm?.() || document.documentElement.dataset.motion === 'calm';
 
@@ -44,7 +43,7 @@ const OnboardScenes = (() => {
         </svg>
         <div class="sc-core">${MARK}</div>
         ${ROOMS.map(([i, t, s], k) => `<article class="room" style="--x:${ROOM_AT[k][0]}%;--y:${ROOM_AT[k][1]}%;--r:${ROOM_AT[k][2]}deg;--k:${k}">
-            <i class="tape"></i><span class="room-ico">${ic(i)}</span><b>${t}</b><span class="room-sub">${s}</span></article>`).join('')}
+            <i class="tape"></i><span class="room-ico">${icon(i)}</span><b>${t}</b><span class="room-sub">${s}</span></article>`).join('')}
         <p class="sc-hand"><span>four rooms, one studio</span><svg viewBox="0 0 200 14" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 9 C 50 3, 120 13, 196 5"/></svg></p>
     </div>`;
     function playWelcome(stage) {
@@ -78,23 +77,23 @@ const OnboardScenes = (() => {
         <div class="win">
             <div class="win-bar"><i></i><i></i><i></i><span>vettly · prep studio</span></div>
             <div class="win-body">
-                <nav class="win-side">${MARK}${['target', 'bento', 'chats', 'toolbox'].map((i, k) => `<span class="win-nav n${k}">${ic(i)}</span>`).join('')}</nav>
+                <nav class="win-side">${MARK}${['target', 'bento', 'chats', 'toolbox'].map((i, k) => `<span class="win-nav n${k}">${icon(i)}</span>`).join('')}</nav>
                 <div class="win-main">
                     <section class="room-view v0">
-                        <p class="v-tag">${ic('target')}Prep Studio</p>
+                        <p class="v-tag">${icon('target')}Prep Studio</p>
                         <div class="v-chips"><span class="on">Behavioral</span><span>Technical</span><span>System design</span><span>HR</span></div>
                         <div class="v-q"><p class="v-k">Q.12 · Behavioral · Medium</p><p class="v-qt">${words('Tell me about a time you disagreed with your manager.')}</p></div>
                         <div class="v-a"><p class="v-k">Model answer <b>8.9</b></p><span></span><span></span><span></span></div>
                     </section>
                     <section class="room-view v1">
-                        <p class="v-tag">${ic('bento')}Brain Bento · today</p>
+                        <p class="v-tag">${icon('bento')}Brain Bento · today</p>
                         <div class="v-bento">
                             ${[['STAR method', 'Situation, task, action, result'], ['Active listening', ''], ['Big-O, simply', ''], ['Handling conflict', ''], ['Salary talks', '']]
                                 .map(([t, s], k) => `<span class="tile t${k}" style="--k:${k}"><small>Idea ${k + 1}</small><b>${t}</b>${s ? `<em>${s}</em>` : ''}</span>`).join('')}
                         </div>
                     </section>
                     <section class="room-view v2">
-                        <p class="v-tag">${ic('chats')}Live Copilot <span class="rec">● listening</span></p>
+                        <p class="v-tag">${icon('chats')}Live Copilot <span class="rec">● listening</span></p>
                         <div class="v-chat">
                             <p class="them" style="--k:0">Why do you want this role?</p>
                             <p class="me" style="--k:1">I've spent two years building tools teams actually use…</p>
@@ -163,8 +162,8 @@ const OnboardScenes = (() => {
     /* ── 06 · Context fusion: documents are read, then packed into one context, most important first ── */
     const DOCS = [['file', 'Resume'], ['github', 'GitHub'], ['briefcase', 'Job description'], ['books', 'Your stories']];
     const DY = [40, 116, 192, 268];
-    const CHUNKS = [['Job · must-haves', 2, 'var(--accent)', 9000], ['Assignment brief', 2, 'var(--accent)', 6000], ['Resume · experience', 0, 'var(--c-tech)', 18000],
-        ['Resume · projects', 0, 'var(--c-tech)', 14000], ['Story · conflict', 3, 'var(--c-beh)', 9000], ['Story · leadership', 3, 'var(--c-beh)', 8000], ['GitHub · READMEs', 1, 'var(--c-dsa)', 16000]];
+    const CHUNKS = [['Job · must-haves', 2, 'var(--accent)', 10000], ['Assignment brief', 2, 'var(--accent)', 7000], ['Resume · experience', 0, 'var(--c-tech)', 12000],
+        ['Resume · projects', 0, 'var(--c-tech)', 8000], ['Story · conflict', 3, 'var(--c-beh)', 9000], ['Story · leadership', 3, 'var(--c-beh)', 9000], ['GitHub · READMEs', 1, 'var(--c-dsa)', 12000]];
     const SLOT = k => 52 + k * 38;
     const context = () => `
     <div class="sc sc-svg">
@@ -182,7 +181,7 @@ const OnboardScenes = (() => {
             <rect class="cwin" x="300" y="40" width="160" height="286" rx="14"/>
             ${CHUNKS.map(([t, , c], k) => `<g class="chunk" style="--c:${c}"><rect x="310" y="${SLOT(k)}" width="140" height="30" rx="8"/><text x="320" y="${SLOT(k) + 19}">${t}</text><text class="pr" x="440" y="${SLOT(k) + 19}" text-anchor="end">${k < 2 ? 1 : k < 4 ? 2 : k < 6 ? 3 : 4}</text></g>`).join('')}
             <g class="packed"><rect x="398" y="30" width="70" height="20" rx="10"/><text x="433" y="44" text-anchor="middle">PACKED ✓</text></g>
-            <text class="count" x="380" y="352" text-anchor="middle">80,000</text><text class="lbl" x="380" y="368" text-anchor="middle">characters</text>
+            <text class="count" x="380" y="352" text-anchor="middle">67,000</text><text class="lbl" x="380" y="368" text-anchor="middle">characters</text>
         </svg>
     </div>`;
     function playContext(stage) {
@@ -282,11 +281,11 @@ const OnboardScenes = (() => {
             <p class="sc-hand pen-note"><span>too robotic!</span></p>
         </article>
         <aside class="score">
-            <p class="v-k">${ic('list-checks')}7 checks</p>
+            <p class="v-k">${icon('list-checks')}7 checks</p>
             ${CHECKS.map(([t, v]) => `<div class="row"><svg class="ck" viewBox="0 0 12 12" aria-hidden="true"><path pathLength="1" d="M2 6.5l2.6 2.6L10 3.5"/></svg><span>${t}</span><i><b style="--v:${v}%"></b></i></div>`).join('')}
             <div class="total"><b class="num">8.8</b><small>/ 10</small><span class="stamp-pass">PASS</span></div>
         </aside>
-        <p class="sc-chip">${ic('target')}sent to Prep Studio</p>
+        <p class="sc-chip">${icon('target')}sent to Prep Studio</p>
     </div>`;
     function playPolish(stage) {
         const anims = [], D = 12000, root = stage.querySelector('.sc-polish');
@@ -360,17 +359,17 @@ const OnboardScenes = (() => {
         <div class="win yw">
             <div class="win-bar"><i></i><i></i><i></i><span>vettly · atelier</span></div>
             <div class="win-body y-body">
-                <nav class="y-side">${[['house', 'Daybook'], ['target', 'Prep Studio'], ['bento', 'Brain Bento'], ['chats', 'Live Copilot']].map(([i, t], k) => `<span class="y-nav${k ? '' : ' on'}">${ic(i)}<b>${t}</b></span>`).join('')}
-                    <span class="y-nav y-attic">${ic('attic')}<b>The Attic</b></span></nav>
+                <nav class="y-side">${[['house', 'Daybook'], ['target', 'Prep Studio'], ['bento', 'Brain Bento'], ['chats', 'Live Copilot']].map(([i, t], k) => `<span class="y-nav${k ? '' : ' on'}">${icon(i)}<b>${t}</b></span>`).join('')}
+                    <span class="y-nav y-attic">${icon('attic')}<b>The Attic</b></span></nav>
                 <div class="y-main">
-                    <p class="v-tag">${ic('palette')}Atelier · looks</p>
+                    <p class="v-tag">${icon('palette')}Atelier · looks</p>
                     <div class="y-swatches">${[['Parchment', '#f4efe4', '#e8590c'], ['Night', '#0d1324', '#38bdf8'], ['Notebook', '#fbfbf7', '#2f7d5b']].map(([n, b, a], k) => `<span class="y-sw s${k}${k ? '' : ' on'}" style="--b:${b};--a:${a}"><i></i><small>${n}</small></span>`).join('')}</div>
-                    <div class="y-row"><span>${ic('attic')}Show The Attic</span><span class="y-tg"><i></i></span></div>
+                    <div class="y-row"><span>${icon('attic')}Show The Attic</span><span class="y-tg"><i></i></span></div>
                     <div class="y-keys"><kbd class="k1">⌘</kbd><kbd class="k2">K</kbd><span>jump anywhere</span></div>
                 </div>
             </div>
             <div class="y-night" aria-hidden="true"></div>
-            <div class="y-pal"><p class="y-q">${ic('search')}<span class="y-typed">bento</span></p><p class="y-hit">${ic('bento')}Brain Bento<small>G B</small></p><p>${ic('palette')}Atelier<small>G L</small></p></div>
+            <div class="y-pal"><p class="y-q">${icon('search')}<span class="y-typed">bento</span></p><p class="y-hit">${icon('bento')}Brain Bento<small>G B</small></p><p>${icon('palette')}Atelier<small>G L</small></p></div>
             <svg class="cursor" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-6 1.6L10 19z"/></svg>
         </div>
     </div>`;

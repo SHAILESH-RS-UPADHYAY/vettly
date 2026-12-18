@@ -3,7 +3,7 @@ Users — who is asking, and their own copy of every store.
 
 Local runs (no Clerk key): one user, "local", whose data stays in context_store/*.json as before.
 Hosted runs: every API request carries a Clerk session token. The middleware in main.py verifies it and
-records the user for that request; the store objects in main.py are PerUser stand-ins that resolve to the
+records the user for that request; the stores in state.py are PerUser stand-ins that resolve to the
 requesting user's own instance, loaded from the doc store for that request only.
 """
 

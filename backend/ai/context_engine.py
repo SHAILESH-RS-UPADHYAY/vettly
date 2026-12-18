@@ -99,7 +99,7 @@ class ContextEngine:
         2. Custom/Structured context — user-provided prep data
         3. GitHub — supplementary project details
 
-        Each section is smart-truncated to fit within its budget.
+        Each section is cut to its budget.
         """
         resume_text = self._format_resume()
         github_text = self._format_github()
@@ -129,7 +129,7 @@ class ContextEngine:
             else:
                 all_custom = structured_text
 
-        # Smart truncation per section
+        # Each section is cut to its own budget
         resume_truncated = resume_text[:RESUME_BUDGET] if resume_text else ""
         custom_truncated = all_custom[:CUSTOM_BUDGET] if all_custom else ""
         github_truncated = github_text[:GITHUB_BUDGET] if github_text else ""
@@ -141,9 +141,6 @@ class ContextEngine:
             f"custom={len(custom_truncated)}/{CUSTOM_BUDGET}, "
             f"github={len(github_truncated)}/{GITHUB_BUDGET}"
         )
-
-        if resume_truncated:
-            logger.debug(f"Resume preview: {resume_truncated[:200]}...")
 
         # Build interviewer profile text
         interviewer_text = ""
@@ -211,12 +208,6 @@ class ContextEngine:
     def has_context(self) -> bool:
         """Check if any context is loaded."""
         return bool(self._resume or self._github or self._custom or self._structured or self._assignment)
-
-    def has_resume(self) -> bool:
-        return bool(self._resume)
-
-    def has_github(self) -> bool:
-        return bool(self._github)
 
     def load_context(self) -> None:
         """Load this user's saved context."""
