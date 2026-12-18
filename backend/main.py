@@ -45,9 +45,8 @@ async def lifespan(app: FastAPI):
     storage = (
         ("Postgres" if config.DATABASE_URL else "local files") if users.auth_enabled() else "local files, single user"
     )
-    logger.info(
-        f"Vettly is up at http://{config.HOST}:{config.PORT} (AI: {config.get_active_llm_provider()}, data: {storage})"
-    )
+    # no address here: uvicorn picks the port and prints it itself
+    logger.info(f"Vettly is up (AI: {config.get_active_llm_provider()}, data: {storage})")
     yield
 
 
