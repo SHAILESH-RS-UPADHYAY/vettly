@@ -130,12 +130,15 @@ pm2 start deploy/ecosystem.config.cjs && pm2 save
 
 Then add `deploy/Caddyfile.vettly` to Caddy, run `caddy validate`, and reload only if it passes.
 
-To update after a push to `main`:
+### Deployment
+
+Every push to `main` deploys by itself through [.github/workflows/deploy.yml](.github/workflows/deploy.yml). It runs ruff and the tests, then connects to the server over SSH and runs [deploy/deploy.sh](deploy/deploy.sh). That script pulls with `--ff-only`, installs the packages into `.venv`, restarts the pm2 app `vettly` and checks `/healthz`, so the deploy fails if the app doesn't come back. Only one deploy runs at a time. You can also start it from the Actions tab (Run workflow), or on the server with:
 
 ```bash
 bash ~/apps/vettly/deploy/deploy.sh
-curl http://127.0.0.1:8001/healthz
 ```
+
+The workflow needs four repository secrets: `SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY` (a key used only for deploys) and `SSH_KNOWN_HOSTS` (the server's host key, so the host check stays on).
 
 ## Project structure
 
