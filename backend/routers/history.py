@@ -13,7 +13,7 @@ router = APIRouter()
 
 
 @router.get("/api/history")
-async def get_history():
+def get_history():
     """Get all saved interview sessions."""
     return {
         "status": "success",
@@ -23,7 +23,7 @@ async def get_history():
 
 
 @router.delete("/api/history/{session_id}")
-async def delete_history(session_id: str):
+def delete_history(session_id: str):
     """Soft delete an interview session into the Recycle Bin."""
     target_session = history_store.get_session(session_id)
     if target_session:
@@ -37,7 +37,7 @@ async def delete_history(session_id: str):
 
 
 @router.get("/api/recycle-bin")
-async def get_recycle_bin():
+def get_recycle_bin():
     """Get all items in the Recycle Bin (sessions and chats)."""
     return {
         "status": "success",
@@ -51,7 +51,7 @@ class RecycleActionRequest(BaseModel):
 
 
 @router.post("/api/recycle-bin/restore")
-async def restore_recycle_bin_item(req: RecycleActionRequest):
+def restore_recycle_bin_item(req: RecycleActionRequest):
     """Restore an item from the recycle bin back to active store."""
     try:
         if req.item_type == "session":
@@ -79,7 +79,7 @@ async def restore_recycle_bin_item(req: RecycleActionRequest):
 
 
 @router.post("/api/recycle-bin/delete")
-async def delete_recycle_bin_item(req: RecycleActionRequest):
+def delete_recycle_bin_item(req: RecycleActionRequest):
     """Permanently delete an item from the recycle bin."""
     try:
         success = recycle_bin_store.delete_item(req.item_type, req.id)
@@ -92,7 +92,7 @@ async def delete_recycle_bin_item(req: RecycleActionRequest):
 
 
 @router.post("/api/recycle-bin/empty")
-async def empty_recycle_bin():
+def empty_recycle_bin():
     """Permanently empty the entire Recycle Bin. ONLY called on explicit user action."""
     try:
         recycle_bin_store.empty_all()

@@ -19,7 +19,7 @@ router = APIRouter()
 
 
 @router.get("/api/health")
-async def health():
+def health():
     return {
         "status": "running",
         "name": "Vettly",
@@ -30,7 +30,7 @@ async def health():
 
 
 @router.get("/api/config")
-async def client_config():
+def client_config():
     """What the web app needs before anyone signs in: whether sign-in is on, and Clerk's public key."""
     if not users.auth_enabled():
         return {"auth": "unconfigured" if config.HOSTED else "none"}
@@ -42,7 +42,7 @@ async def client_config():
 
 
 @router.get("/api/profile")
-async def get_profile():
+def get_profile():
     """The user's name, field, target role and level (empty until onboarding)."""
     return profile_store.get()
 
@@ -50,13 +50,13 @@ async def get_profile():
 @router.post("/api/profile")
 async def save_profile(request: Request):
     """Save onboarding answers; prompts, prep categories and daily concepts follow them."""
-    return profile_store.update(await request.json())
+    return await users.off_loop(profile_store.update, await request.json())
 
 
 @router.post("/api/subjects")
 async def save_subjects(request: Request):
     """Subjects to practise (Agent Toolbelt): Prep Studio can aim a question or MCQs at one, Brain Bento follows them."""
-    return {"subjects": profile_store.set_subjects((await request.json()).get("subjects"))}
+    return {"subjects": await users.off_loop(profile_store.set_subjects, (await request.json()).get("subjects"))}
 
 
 @router.get("/api/subjects/suggest")
@@ -65,7 +65,7 @@ async def suggest_subjects():
     once per field + role and kept on the profile. Someone with no subjects yet gets the first five added for them
     (once per role; they can remove any), so Prep Studio's subject picker and filters and Brain Bento fit the role
     from the start. No AI key or no answers left: nothing is suggested and nothing is spent."""
-    prof = profile_store.get()
+    prof = await users.off_loop(profile_store.get)
     field, role = (prof.get("field") or "").strip(), (prof.get("role") or "").strip()
     if not field and not role:
         return {"suggested": [], "subjects": prof.get("subjects") or []}
@@ -73,7 +73,7 @@ async def suggest_subjects():
     kit = prof.get("kit") or {}
     if kit.get("for") != key:
         try:
-            allowance.begin_ai_call()
+            await users.off_loop(allowance.begin_ai_call)
             raw = await llm.generate_multi_provider_completion(
                 system_prompt=(
                     "You advise job candidates on what interviews test today. Return ONLY JSON: "
@@ -106,10 +106,12 @@ async def suggest_subjects():
         seeded = False
         if not prof.get("subjects") and prof.get("kit_seeded") != key:
             prof["kit_seeded"] = key
-            profile_store.set_subjects([s["name"] for s in kit["subjects"][:5]])  # saves the profile too
+            await users.off_loop(
+                profile_store.set_subjects, [s["name"] for s in kit["subjects"][:5]]
+            )  # saves the profile too
             seeded = True
         else:
-            docstore.save(users.user_id(), "profile", prof)
+            await users.off_loop(docstore.save, users.user_id(), "profile", prof)
         return {
             "suggested": kit["subjects"],
             "subjects": prof.get("subjects") or [],
@@ -127,11 +129,11 @@ async def suggest_subjects():
 @router.post("/api/prefs")
 async def save_prefs(request: Request):
     """Per-account preferences, such as hidden optional tabs."""
-    return {"prefs": profile_store.set_prefs(await request.json())}
+    return {"prefs": await users.off_loop(profile_store.set_prefs, await request.json())}
 
 
 @router.get("/api/ai-key")
-async def ai_key_status():
+def ai_key_status():
     """Today's free AI answers left, and whether the user has saved their own provider key."""
     return allowance.status()
 
@@ -143,13 +145,13 @@ async def ai_key_save(request: Request):
     try:
         if data.get("provider") == "custom":  # the user's own OpenAI-compatible provider
             return await allowance.save_custom(data)
-        return allowance.save_key(str(data.get("provider", "")), str(data.get("key", "")))
+        return await users.off_loop(allowance.save_key, str(data.get("provider", "")), str(data.get("key", "")))
     except ValueError as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
 
 
 @router.delete("/api/ai-key")
-async def ai_key_remove(provider: str = ""):
+def ai_key_remove(provider: str = ""):
     """Remove one provider's key (?provider=gemini), or every saved key."""
     return allowance.remove_key(provider)
 
@@ -165,7 +167,7 @@ async def ai_key_test(request: Request):
 
 
 @router.get("/api/me/export")
-async def export_my_data():
+def export_my_data():
     """Everything this user saved, as one JSON file. Secrets (saved AI keys) and usage counters stay out."""
     docs = {k: v for k, v in docstore.export_user(users.user_id()).items() if k not in ("ai_keys", "ai_key", "usage")}
     body = json.dumps(
@@ -179,7 +181,7 @@ async def export_my_data():
 
 
 @router.delete("/api/me")
-async def delete_my_data():
+def delete_my_data():
     """Delete everything this user saved in Vettly (the sign-in account itself lives in Clerk)."""
     try:
         docstore.delete_user(users.user_id())

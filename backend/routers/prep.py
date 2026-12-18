@@ -37,7 +37,7 @@ TECH_FIELDS = ("", "technology", "software", "it", "engineering")
 async def prep_categories():
     """Prep Studio's category tiles for this user's field: None keeps the curated tech set, otherwise eight
     AI-written categories for their field and role, cached in the profile until either changes."""
-    prof = profile_store.get()
+    prof = await users.off_loop(profile_store.get)
     field, role = (prof.get("field") or "").strip(), (prof.get("role") or "").strip()
     if field.lower() in TECH_FIELDS:
         return {"categories": None}
@@ -46,7 +46,7 @@ async def prep_categories():
     if cached and prof.get("categories_for") == key:
         return {"categories": cached}
     try:
-        allowance.begin_ai_call()
+        await users.off_loop(allowance.begin_ai_call)
         raw = await llm.generate_multi_provider_completion(
             system_prompt=(
                 "You design interview practice categories. Return ONLY a JSON object: "
@@ -74,12 +74,12 @@ async def prep_categories():
     except Exception:
         return {"categories": None}
     profile_store.get().update({"categories": cats, "categories_for": key})
-    docstore.save(users.user_id(), "profile", profile_store.get())
+    await users.off_loop(docstore.save, users.user_id(), "profile", profile_store.get())
     return {"categories": cats}
 
 
 @router.get("/prepare/questions")
-async def get_prepared_questions():
+def get_prepared_questions():
     """The whole question bank, with counts per category."""
     return {"stats": qa_cache.get_stats(), "entries": qa_cache.get_all()}
 
@@ -94,12 +94,12 @@ async def refine_answer(request: Request):
         if index is None or not instruction:
             return JSONResponse(status_code=400, content={"error": "index and instruction required"})
 
-        entries = qa_cache.get_all()
+        entries = await users.off_loop(qa_cache.get_all)
         if index < 0 or index >= len(entries):
             return JSONResponse(status_code=404, content={"error": "Invalid Q&A index"})
 
         entry = entries[index]
-        full_context = candidate_context()
+        full_context = await users.off_loop(candidate_context)
         user_prompt = REFINE_USER_TEMPLATE.format(
             context=full_context[:15000],
             question=entry["question"],
@@ -114,7 +114,7 @@ async def refine_answer(request: Request):
             temperature=0.7,
         )
         qa_cache.update_entry(index, answer=new_answer)
-        qa_cache.save()
+        await users.off_loop(qa_cache.save)
 
         # Save to permanent context as well
         structured = context_engine.get_structured_context()
@@ -128,7 +128,7 @@ async def refine_answer(request: Request):
         else:
             structured["qa_bank"].append({"question": entry["question"], "answer": new_answer})
 
-        context_engine.set_structured_context(structured)
+        await users.off_loop(context_engine.set_structured_context, structured)
 
         logger.info(f"Refined Q&A #{index}: {instruction[:50]}...")
         return {
@@ -151,8 +151,8 @@ async def prepare_feedback(request: Request):
         if index is None or rating not in ("accept", "reject"):
             return JSONResponse(status_code=400, content={"error": "index and rating (accept/reject) required"})
 
-        qa_cache.update_entry(index, user_rating=rating)
-        qa_cache.save()
+        await users.off_loop(qa_cache.update_entry, index, user_rating=rating)
+        await users.off_loop(qa_cache.save)
 
         logger.info(f"Q&A #{index} rated: {rating}")
         return {"status": "success", "index": index, "rating": rating}
@@ -184,13 +184,13 @@ async def prepare_single_question(request: Request):
         job_role = data.get("job_role", "")
         company = data.get("company", "")
         language = data.get("language", "ENGLISH").upper()
-        difficulty, subject = _level(data.get("difficulty")), _subject(data.get("subject"))
+        difficulty, subject = _level(data.get("difficulty")), await users.off_loop(_subject, data.get("subject"))
 
         # the curated tech categories, or a field's own (see /prepare/categories): short upper-case names
         if not re.fullmatch(r"[A-Z][A-Z0-9_]{1,39}", category):
             return JSONResponse(status_code=400, content={"error": "Invalid category name."})
 
-        if not has_any_context():
+        if not await users.off_loop(has_any_context):
             return JSONResponse(
                 status_code=400,
                 content={
@@ -198,10 +198,10 @@ async def prepare_single_question(request: Request):
                 },
             )
 
-        full_context = candidate_context()
+        full_context = await users.off_loop(candidate_context)
 
         # Get existing questions to avoid duplicates
-        existing = [e["question"] for e in qa_cache.get_all()]
+        existing = [e["question"] for e in await users.off_loop(qa_cache.get_all)]
 
         logger.info(f"Generating single [{category}] question...")
 
@@ -248,7 +248,7 @@ async def prepare_single_question(request: Request):
         )
         if subject:
             qa_cache.update_entry(len(qa_cache.get_all()) - 1, subject=subject)
-        qa_cache.save()
+        await users.off_loop(qa_cache.save)
 
         entry_index = len(qa_cache.get_all()) - 1
 
@@ -282,7 +282,7 @@ def _mcqs() -> list:
 
 
 @router.get("/prepare/mcq")
-async def list_mcqs():
+def list_mcqs():
     return {"items": _mcqs()}
 
 
@@ -293,19 +293,19 @@ async def generate_mcqs(request: Request):
     category = str(data.get("category", "GENERAL")).upper()
     if not re.fullmatch(r"[A-Z][A-Z0-9_]{1,39}", category):
         return JSONResponse(status_code=400, content={"error": "Invalid category name."})
-    if not has_any_context():
+    if not await users.off_loop(has_any_context):
         return JSONResponse(
             status_code=400,
             content={
                 "error": "Tell Vettly your field and role first (Settings → Edit profile), or add a resume in Agent Toolbelt."
             },
         )
-    difficulty, subject = _level(data.get("difficulty")), _subject(data.get("subject"))
+    difficulty, subject = _level(data.get("difficulty")), await users.off_loop(_subject, data.get("subject"))
     try:
         count = max(1, min(int(data.get("count") or 5), 10))
     except (TypeError, ValueError):
         count = 5
-    items = _mcqs()
+    items = await users.off_loop(_mcqs)
     avoid = "\n".join(f"- {m['question']}" for m in items[-15:])
     area = (
         f'the subject "{subject}"'
@@ -358,7 +358,7 @@ async def generate_mcqs(request: Request):
     if not added:
         return JSONResponse(status_code=500, content={"error": "Couldn't write MCQs just now. Try again in a moment."})
     items = (items + added)[-MCQ_KEEP:]
-    docstore.save(users.user_id(), "mcq", {"items": items})
+    await users.off_loop(docstore.save, users.user_id(), "mcq", {"items": items})
     return {"added": [m["id"] for m in added], "items": items}
 
 
@@ -366,16 +366,16 @@ async def generate_mcqs(request: Request):
 async def answer_mcq(request: Request):
     """Remember which option the user chose (None clears it, to try again)."""
     data = await request.json()
-    items, pick = _mcqs(), data.get("pick")
+    items, pick = await users.off_loop(_mcqs), data.get("pick")
     m = next((x for x in items if x["id"] == data.get("id")), None)
     if not m or pick not in (None, 0, 1, 2, 3) or isinstance(pick, bool):
         return JSONResponse(status_code=400, content={"error": "Unknown question or option"})
     m["pick"] = pick
-    docstore.save(users.user_id(), "mcq", {"items": items})
+    await users.off_loop(docstore.save, users.user_id(), "mcq", {"items": items})
     return {"status": "success"}
 
 
 @router.delete("/prepare/mcq")
-async def clear_mcqs():
+def clear_mcqs():
     docstore.save(users.user_id(), "mcq", {"items": []})
     return {"items": []}

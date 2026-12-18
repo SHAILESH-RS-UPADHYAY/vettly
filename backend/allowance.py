@@ -213,7 +213,11 @@ async def test_key(provider: str, key: str = "") -> dict:
         return await test_custom()
     if provider not in _CHECKS:
         raise ValueError("Pick Gemini, Groq, Claude or OpenAI")
-    key = _clean(provider, key) if key else decrypted_keys(users.user_id()).get(PROVIDERS[provider], "")
+    key = (
+        _clean(provider, key)
+        if key
+        else (await users.off_loop(decrypted_keys, users.user_id())).get(PROVIDERS[provider], "")
+    )
     if not key:
         raise ValueError("No key saved for this provider yet")
     url, headers = _CHECKS[provider]
@@ -294,7 +298,7 @@ async def save_custom(data: dict) -> dict:
         raise ValueError("Add the model name exactly as the provider lists it, like openrouter/auto")
     key = str(data.get("key", "") or "").strip()
     uid = users.user_id()
-    doc = _doc(uid)
+    doc = await users.off_loop(_doc, uid)
     old = doc.get("custom") or {}
     if not key and old.get("key"):  # changing the URL, model or order keeps the saved key
         enc, last4 = old["key"], old.get("last4", "")
@@ -313,8 +317,8 @@ async def save_custom(data: dict) -> dict:
         "label": label,
         "first": bool(data.get("first", True)),
     }
-    docstore.save(uid, "ai_keys", doc)
-    return status()
+    await users.off_loop(docstore.save, uid, "ai_keys", doc)
+    return await users.off_loop(status)
 
 
 def decrypted_custom(uid: str):
@@ -339,7 +343,7 @@ async def test_custom() -> dict:
     """A one-token request to the user's own provider: the only check every OpenAI-compatible API answers the same way."""
     import httpx
 
-    c = decrypted_custom(users.user_id())
+    c = await users.off_loop(decrypted_custom, users.user_id())
     if not c:
         raise ValueError("Save your provider first")
     if not await public_host(c["base_url"]):

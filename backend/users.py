@@ -7,8 +7,10 @@ records the user for that request; the stores in state.py are PerUser stand-ins 
 requesting user's own instance, loaded from the doc store for that request only.
 """
 
+import asyncio
 import base64
 import contextvars
+import functools
 
 import config
 from docstore import LOCAL_USER
@@ -84,6 +86,16 @@ def authenticate(header: str) -> str:
         raise AuthError("This sign-in came from a site Vettly doesn't trust")
     _user.set(claims["sub"])
     return claims["sub"]
+
+
+async def off_loop(fn, *args, **kwargs):
+    """Run blocking work (a database call) in a thread so other requests keep moving on the one worker, then bring
+    back the context variables it set (who is asking, their own AI keys)."""
+    ctx = contextvars.copy_context()
+    result = await asyncio.to_thread(ctx.run, functools.partial(fn, *args, **kwargs))
+    for var, value in ctx.items():
+        var.set(value)
+    return result
 
 
 def user_id() -> str:

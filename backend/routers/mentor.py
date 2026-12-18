@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 import allowance
+import users
 from ai import utils as llm
 from state import about_me_store, candidate_context, chat_store, qa_cache, who
 
@@ -30,9 +31,10 @@ async def api_mentor(req: MentorRequest):
     if not message:
         return JSONResponse(status_code=400, content={"error": "Message is required"})
 
-    entries = qa_cache.get_all()
-    background = candidate_context()
-    about_me_ctx = about_me_store.get_intro_context()
+    entries = await users.off_loop(qa_cache.get_all)
+    background = await users.off_loop(candidate_context)
+    about_me_ctx = await users.off_loop(about_me_store.get_intro_context)
+    history = await users.off_loop(chat_store.get_history)
     if about_me_ctx:
         background += f"\n\n=== PERSONAL INFO ===\n{about_me_ctx}"
 
@@ -41,8 +43,7 @@ async def api_mentor(req: MentorRequest):
         for i, e in enumerate(entries, 1)
     )
     copilot_chat = "\n\n".join(
-        f"{'INTERVIEWER' if m.get('role') == 'user' else 'COPILOT'}: {m.get('content', '')}"
-        for m in chat_store.get_history()
+        f"{'INTERVIEWER' if m.get('role') == 'user' else 'COPILOT'}: {m.get('content', '')}" for m in history
     )[-40000:]  # the newest ~40K chars: a pinned answer rides along in full anyway, and a long chapter used to add
     # ~20K tokens to every Mentor message (slower first word, and the free tier's tokens-per-minute run out sooner)
 

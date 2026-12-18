@@ -12,6 +12,7 @@ os.environ.update(HOSTED="", CLERK_PUBLISHABLE_KEY="", NEXT_PUBLIC_CLERK_PUBLISH
 import httpx  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the backend modules sit one folder up
+import docstore  # noqa: E402
 import main  # noqa: E402
 import users  # noqa: E402
 
@@ -37,4 +38,32 @@ async def run():
 
 
 asyncio.run(run())
+
+# a slow database read inside the routes: a plain def route and an async one that wraps its store calls
+users.authenticate = real
+real_load = docstore.load
+
+
+def slow_load(*a):
+    time.sleep(1)
+    return real_load(*a)
+
+
+docstore.load = slow_load
+
+
+async def routes():
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url="http://t") as c:
+        start = time.perf_counter()
+        held = [
+            asyncio.create_task(c.get("/api/profile")),
+            asyncio.create_task(c.post("/prepare/mcq/answer", json={"id": "none", "pick": 0})),
+        ]
+        await asyncio.sleep(0.1)
+        assert (await c.get("/healthz")).json() == {"ok": True}
+        assert time.perf_counter() - start < 0.5, "healthz waited for a slow store read"
+        assert [(await t).status_code for t in held] == [200, 400]
+
+
+asyncio.run(routes())
 print("slow db check passed")

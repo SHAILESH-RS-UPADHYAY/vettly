@@ -25,7 +25,7 @@ async def bento_for_field(peek: bool = False, again: bool = False):
     """Brain Bento's "Fresh today": six concepts written for the user's own field and role, cached for the day. The
     built-in packs (web/bento-fields.js) need no AI; these are extra. `peek` returns today's six only if they were
     already written, so opening Brain Bento never spends an answer: the user asks for them with a button."""
-    prof = profile_store.get()
+    prof = await users.off_loop(profile_store.get)
     field, role = (prof.get("field") or "").strip(), (prof.get("role") or "").strip()
     if not field and not role:
         return {"lessons": None}
@@ -34,7 +34,7 @@ async def bento_for_field(peek: bool = False, again: bool = False):
     # the user's subjects (Agent Toolbelt) steer the six: a different handful of them each time, so the box keeps changing
     subjects = prof.get("subjects") or []
     made_for = "|".join([field, role, *sorted(s.lower() for s in subjects)]) if subjects else f"{field}|{role}"
-    cached = docstore.load(uid, "bento_field", {})
+    cached = await users.off_loop(docstore.load, uid, "bento_field", {})
     # everything written today is kept; each visit is handed a different six of them, so the box keeps changing
     # without spending another answer
     pool = (
@@ -56,7 +56,7 @@ async def bento_for_field(peek: bool = False, again: bool = False):
         else ""
     )
     try:
-        allowance.begin_ai_call()
+        await users.off_loop(allowance.begin_ai_call)
         raw = await llm.generate_multi_provider_completion(
             system_prompt=(
                 "You write bite-sized daily lessons that help a job candidate sound sharp in interviews. Return ONLY JSON: "
@@ -97,8 +97,11 @@ async def bento_for_field(peek: bool = False, again: bool = False):
         )
     if not lessons:
         return {"lessons": None}
-    docstore.save(
-        uid, "bento_field", {"day": today, "for": made_for, "lessons": lessons, "pool": (pool + lessons)[-30:]}
+    await users.off_loop(
+        docstore.save,
+        uid,
+        "bento_field",
+        {"day": today, "for": made_for, "lessons": lessons, "pool": (pool + lessons)[-30:]},
     )
     return {"lessons": lessons, "field": field or role}
 
@@ -127,7 +130,7 @@ def _bento_profile_line():
 
 
 @router.get("/api/bento/topics")
-async def bento_topics():
+def bento_topics():
     """The person's own topics, each with its lessons (in full once written). A read: never spends an answer."""
     return {"topics": _bento_topics(users.user_id())}
 
@@ -141,7 +144,8 @@ async def bento_add_topic(req: BentoTopicRequest):
         return JSONResponse(status_code=400, content={"error": "Name a topic, like LLMs, Kubernetes or SEO."})
     slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40] or "topic"
     uid = users.user_id()
-    topics = _bento_topics(uid)
+    topics = await users.off_loop(_bento_topics, uid)
+    profile_line = await users.off_loop(_bento_profile_line)
     have = next((t for t in topics if t["slug"] == slug), None)
     if have:
         return {"topic": have}
@@ -151,14 +155,14 @@ async def bento_add_topic(req: BentoTopicRequest):
             content={"error": f"You can keep {BENTO_TOPICS_MAX} topics of your own. Remove one to add {name}."},
         )
     try:
-        allowance.begin_ai_call()
+        await users.off_loop(allowance.begin_ai_call)
         raw = await llm.generate_multi_provider_completion(
             system_prompt=(
                 "You plan bite-sized interview lessons on one topic. Return ONLY JSON: "
                 '{"lessons": [{"id": "kebab-id", "title": "2 to 6 words", "hook": "one short line", "keys": ["keyword", "keyword"]}]} '
                 f"with exactly {BENTO_TOPIC_SIZE} lessons, from the basics to what interviewers ask most. No two alike. Simple words."
             ),
-            user_prompt=f"Topic: {name}\n{_bento_profile_line()}",
+            user_prompt=f"Topic: {name}\n{profile_line}",
             max_tokens=900,
             temperature=0.5,
             json_mode=True,
@@ -198,7 +202,7 @@ async def bento_add_topic(req: BentoTopicRequest):
             status_code=502, content={"error": "Couldn't plan that topic just now. Try again in a moment."}
         )
     topic = {"slug": slug, "name": name, "made": datetime.now().strftime("%Y-%m-%d"), "lessons": lessons}
-    docstore.save(uid, "bento_topics", {"topics": [*topics, topic]})
+    await users.off_loop(docstore.save, uid, "bento_topics", {"topics": [*topics, topic]})
     return {"topic": topic}
 
 
@@ -207,7 +211,8 @@ async def bento_write_topic(slug: str):
     """Step two: every lesson of the topic in full (plain words, a picture, an interview question with its answer,
     follow-ups, a small diagram), in one call. A topic already written comes back without spending."""
     uid = users.user_id()
-    topics = _bento_topics(uid)
+    topics = await users.off_loop(_bento_topics, uid)
+    profile_line = await users.off_loop(_bento_profile_line)
     topic = next((t for t in topics if t["slug"] == slug), None)
     if not topic:
         return JSONResponse(status_code=404, content={"error": "That topic is gone. Add it again."})
@@ -216,7 +221,7 @@ async def bento_write_topic(slug: str):
         return {"topic": topic}
     menu = "\n".join(f"{i + 1}. {l['en']['title']}: {l['en']['hook']}" for i, l in enumerate(todo))
     try:
-        allowance.begin_ai_call()
+        await users.off_loop(allowance.begin_ai_call)
         raw = await llm.generate_multi_provider_completion(
             system_prompt=(
                 "You write bite-sized lessons that help a job candidate sound sharp in interviews. Return ONLY JSON: "
@@ -225,7 +230,7 @@ async def bento_write_topic(slug: str):
                 '"follow": ["follow-up question", "follow-up question"], "diagram": {"type": "flow", "nodes": ["3 to 5 short steps"]}}]} '
                 "with one entry per numbered lesson, in the same order. Real concepts, simple words."
             ),
-            user_prompt=f"Topic: {topic['name']}\n{_bento_profile_line()}\nLessons:\n{menu}",
+            user_prompt=f"Topic: {topic['name']}\n{profile_line}\nLessons:\n{menu}",
             max_tokens=5000,
             temperature=0.6,
             json_mode=True,
@@ -249,12 +254,12 @@ async def bento_write_topic(slug: str):
         l["en"]["follow"] = [str(f)[:200] for f in (src.get("follow") or [])][:3]
         l["diagram"] = {"type": "flow", "nodes": nodes} if len(nodes) >= 3 else None
         l.pop("pending", None)
-    docstore.save(uid, "bento_topics", {"topics": topics})
+    await users.off_loop(docstore.save, uid, "bento_topics", {"topics": topics})
     return {"topic": topic}
 
 
 @router.delete("/api/bento/topics/{slug}")
-async def bento_remove_topic(slug: str):
+def bento_remove_topic(slug: str):
     uid = users.user_id()
     docstore.save(uid, "bento_topics", {"topics": [t for t in _bento_topics(uid) if t["slug"] != slug]})
     return {"ok": True}

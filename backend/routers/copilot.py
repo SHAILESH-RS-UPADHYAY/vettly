@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 import allowance
+import users
 from ai import utils as llm
 from state import about_me_store, candidate_context, chat_store, context_engine, recycle_bin_store, who
 
@@ -28,16 +29,16 @@ class ChatRequest(BaseModel):
 async def api_chat(req: ChatRequest):
     """One answer in the candidate's own voice, kept in the open chapter. `stream` sends it word by word."""
     try:
-        full_context = candidate_context()
+        full_context = await users.off_loop(candidate_context)
 
         # the chapter on screen is the one written in, even if another device opened a different one
-        if req.chat_id and req.chat_id != chat_store.chapters()["open"]:
-            chat_store.open_chapter(req.chat_id)
+        if req.chat_id and req.chat_id != (await users.off_loop(chat_store.chapters))["open"]:
+            await users.off_loop(chat_store.open_chapter, req.chat_id)
         started = time.monotonic()
-        chat_store.add_message("user", req.message, think_ms=req.think_ms)
+        await users.off_loop(chat_store.add_message, "user", req.message, think_ms=req.think_ms)
 
         # Include about-me data in context
-        about_me_ctx = about_me_store.get_intro_context()
+        about_me_ctx = await users.off_loop(about_me_store.get_intro_context)
         if about_me_ctx:
             full_context += f"\n\n=== PERSONAL INFO ===\n{about_me_ctx}"
 
@@ -86,7 +87,9 @@ async def api_chat(req: ChatRequest):
 
         if any(trigger in lower_msg for trigger in learning_triggers):
             timestamp_key = f"CHAT_LEARNED_{int(time.time())}"
-            context_engine.add_custom_context(timestamp_key, f"User Instruction from Chat: {user_msg}")
+            await users.off_loop(
+                context_engine.add_custom_context, timestamp_key, f"User Instruction from Chat: {user_msg}"
+            )
             logger.info(f"Saved chat preference [{timestamp_key}]: '{user_msg[:60]}...'")
 
         system_prompt = f"""You are Vettly — operating as {who()}, in an interview readiness and mock practice session.
@@ -149,6 +152,8 @@ If the user specifies an instruction, preference, correction, or rule about how 
                         yield f"Error: {e}"
                         return
                 finally:
+                    # ponytail: this last save stays on the loop (one short write), because a reader who left cancels
+                    # anything awaited here and the answer would be lost
                     if parts:  # whatever was written is kept, even if the reader left mid-answer
                         store.add_message("assistant", "".join(parts), ms=int((time.monotonic() - started) * 1000))
 
@@ -167,7 +172,9 @@ If the user specifies an instruction, preference, correction, or rule about how 
         )
 
         # Update backend store with assistant reply
-        chat_store.add_message("assistant", reply_text, ms=int((time.monotonic() - started) * 1000))
+        await users.off_loop(
+            chat_store.add_message, "assistant", reply_text, ms=int((time.monotonic() - started) * 1000)
+        )
 
         return {"response": reply_text}
     except Exception as e:
@@ -176,7 +183,7 @@ If the user specifies an instruction, preference, correction, or rule about how 
 
 
 @router.get("/api/chat/history")
-async def get_chat_history():
+def get_chat_history():
     """Retrieve persistent chat history."""
     return {"history": chat_store.get_history()}
 
@@ -185,7 +192,7 @@ async def get_chat_history():
 
 
 @router.get("/api/chats")
-async def list_chapters():
+def list_chapters():
     """Every chapter (newest first) without messages, and which one is open."""
     return {**chat_store.chapters(), "stats": chat_store.stats()}
 
@@ -194,18 +201,19 @@ async def list_chapters():
 async def new_chapter(request: Request):
     """Begin a new chapter (an untouched open one is reused)."""
     data = await request.json() if request.headers.get("content-length", "0") != "0" else {}
-    return {"chapter": chat_store.create(str(data.get("title", "") or "")), **chat_store.chapters()}
+    chapter = await users.off_loop(chat_store.create, str(data.get("title", "") or ""))
+    return {"chapter": chapter, **chat_store.chapters()}
 
 
 @router.get("/api/chats/{cid}")
-async def read_chapter(cid: str):
+def read_chapter(cid: str):
     """One chapter with its notes, without opening it: the page prefetches chapters so opening one is instant."""
     ch = chat_store.full(cid)
     return ch if ch else JSONResponse(status_code=404, content={"error": "That chapter isn't in your register"})
 
 
 @router.post("/api/chats/{cid}/open")
-async def open_chapter(cid: str):
+def open_chapter(cid: str):
     ch = chat_store.open_chapter(cid)
     return ch if ch else JSONResponse(status_code=404, content={"error": "That chapter isn't in your register"})
 
@@ -213,12 +221,12 @@ async def open_chapter(cid: str):
 @router.patch("/api/chats/{cid}")
 async def update_chapter(cid: str, request: Request):
     """Rename, archive / unarchive, or record time spent (elapsed_ms only ever grows)."""
-    meta = chat_store.update(cid, await request.json())
+    meta = await users.off_loop(chat_store.update, cid, await request.json())
     return meta if meta else JSONResponse(status_code=404, content={"error": "That chapter isn't in your register"})
 
 
 @router.delete("/api/chats/{cid}")
-async def delete_chapter(cid: str):
+def delete_chapter(cid: str):
     """Tear a chapter out: it waits in The Attic until restored or deleted for good."""
     ch = chat_store.remove(cid)
     if not ch:
@@ -243,8 +251,8 @@ async def api_chat_expand(req: ChatExpandRequest):
         if not question:
             return JSONResponse(status_code=400, content={"error": "Question is required"})
 
-        full_context = candidate_context()
-        about_me_ctx = about_me_store.get_intro_context()
+        full_context = await users.off_loop(candidate_context)
+        about_me_ctx = await users.off_loop(about_me_store.get_intro_context)
         if about_me_ctx:
             full_context += f"\n\n=== PERSONAL INFO ===\n{about_me_ctx}"
 

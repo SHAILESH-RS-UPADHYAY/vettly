@@ -17,10 +17,10 @@ router = APIRouter()
 
 
 @router.post("/upload/resume")
-async def upload_resume(file: UploadFile = File(...)):
+def upload_resume(file: UploadFile = File(...)):
     """Upload and parse a resume (PDF or DOCX)."""
     try:
-        content = await file.read()
+        content = file.file.read()  # a plain def runs in a thread, so the sync read is fine
         filename = Path(file.filename or "resume").name  # a bare name: "../" can never climb out of uploads/
         if len(content) > 10 * 1024 * 1024:
             return JSONResponse(status_code=413, content={"error": "That file is over 10 MB"})
@@ -72,7 +72,7 @@ async def import_github(
     try:
         repo_list = [r.strip() for r in repos.split(",") if r.strip()] if repos else None
         profile_data = await github_scraper.scrape_profile(username, repo_list)
-        context_engine.set_github(profile_data)
+        await users.off_loop(context_engine.set_github, profile_data)
 
         logger.info(f"GitHub profile imported: {username}")
         return {
@@ -86,7 +86,7 @@ async def import_github(
 
 
 @router.get("/context")
-async def get_context():
+def get_context():
     """Get the current loaded context summary."""
     return {
         "resume": context_engine.get_resume_summary(),
@@ -104,20 +104,20 @@ async def add_structured_context(request: Request):
         data = await request.json()
         if not data:
             return JSONResponse(status_code=400, content={"error": "No data provided"})
-        context_engine.set_structured_context(data)
+        await users.off_loop(context_engine.set_structured_context, data)
         return {"status": "success", "categories": list(data.keys())}
     except Exception as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
 
 
 @router.get("/context/structured")
-async def get_structured_context():
+def get_structured_context():
     """Get previously saved structured context."""
     return context_engine.get_structured_context()
 
 
 @router.get("/context/resume-extract")
-async def get_resume_extract():
+def get_resume_extract():
     """Get parsed resume data in structured format for auto-fill."""
     extract = context_engine.get_resume_extract()
     if not extract:
@@ -126,7 +126,7 @@ async def get_resume_extract():
 
 
 @router.get("/context/job-description")
-async def get_job_description():
+def get_job_description():
     """The saved job description, split back into the title, company and text it was saved from."""
     jd = context_engine.get_custom_context("TARGET_JOB_DESCRIPTION")
     if not jd:
@@ -141,7 +141,7 @@ async def get_job_description():
 
 
 @router.post("/context/job-description")
-async def add_job_description(
+def add_job_description(
     title: str = Form(default=""),
     company: str = Form(default=""),
     description: str = Form(...),
@@ -174,7 +174,7 @@ async def add_job_description(
 
 
 @router.post("/context/notes")
-async def add_interview_notes(
+def add_interview_notes(
     notes: str = Form(...),
 ):
     """Add personal interview notes/tips."""
@@ -194,13 +194,14 @@ async def save_assignment(request: Request):
         if not data or not data.get("details", "").strip():
             return JSONResponse(status_code=400, content={"error": "Assignment details are required."})
 
-        context_engine.set_assignment(
+        await users.off_loop(
+            context_engine.set_assignment,
             {
                 "company": data.get("company", "").strip(),
                 "title": data.get("title", "").strip(),
                 "details": data.get("details", "").strip(),
                 "key_points": data.get("key_points", "").strip(),
-            }
+            },
         )
 
         logger.info(f"Assignment saved: {data.get('title', 'Untitled')} @ {data.get('company', 'N/A')}")
@@ -213,7 +214,7 @@ async def save_assignment(request: Request):
 
 
 @router.get("/context/assignment")
-async def get_assignment():
+def get_assignment():
     """Get saved assignment/assessment data."""
     return context_engine.get_assignment()
 
@@ -222,7 +223,7 @@ async def get_assignment():
 
 
 @router.get("/api/about-me")
-async def get_about_me():
+def get_about_me():
     """Get saved about-me data."""
     return {
         "status": "success",
@@ -235,12 +236,12 @@ async def save_about_me(request: Request):
     """Save about-me data (intro, facts, tell-me-about-yourself)."""
     try:
         data = await request.json()
-        about_me_store.set_data(data)
+        await users.off_loop(about_me_store.set_data, data)
 
         # Also inject into context engine as custom context
         intro_ctx = about_me_store.get_intro_context()
         if intro_ctx:
-            context_engine.add_custom_context("ABOUT_ME", intro_ctx)
+            await users.off_loop(context_engine.add_custom_context, "ABOUT_ME", intro_ctx)
 
         return {"status": "success", "message": "About-me data saved"}
     except Exception as e:
