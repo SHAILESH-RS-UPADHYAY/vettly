@@ -186,3 +186,7 @@ To report a problem, see [SECURITY.md](SECURITY.md).
 
 - Own domain in place of the sslip.io hostname
 - Clerk production instance
+
+## License
+
+[MIT](LICENSE)
