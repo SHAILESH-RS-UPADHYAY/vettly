@@ -38,7 +38,7 @@ const KeyRing = (() => {
                 <label class="kr-field"><span>Provider</span><select name="preset">${OWN_PRESETS.map(p => `<option value="${p.id}" data-icon="${p.icon}" data-hint="${escapeHtml(p.hint)}"${p.id === pre.id ? ' selected' : ''}>${p.name}</option>`).join('')}</select></label>
                 <label class="kr-field"><span>Base URL</span><input name="base_url" type="url" inputmode="url" spellcheck="false" placeholder="https://…/v1" value="${escapeHtml(c.base_url || pre.base)}"${locked ? ' disabled' : ''}></label>
                 <label class="kr-field"><span>Model</span><input name="model" spellcheck="false" placeholder="provider/model-name" value="${escapeHtml(c.model || pre.model)}"${locked ? ' disabled' : ''}></label>
-                <label class="kr-field kr-field-key"><span>API key</span><span class="kr-input"><input name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${c.saved ? `Leave empty to keep ••••${escapeHtml(c.last4)}` : 'Paste your key'}"${locked ? ' disabled' : ''}>
+                <label class="kr-field kr-field-key"><span>API key</span><span class="kr-input"><input name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${c.saved ? `Leave empty to keep ••••${escapeHtml(c.last4)}` : c.needs_reentry ? 'Saved key can no longer be read. Paste it again' : 'Paste your key'}"${locked ? ' disabled' : ''}>
                     <button type="button" class="kr-eye" data-kr="eye" aria-label="Show the key" aria-pressed="false">${icon('eye')}</button></span></label>
                 <label class="tab-switch kr-first"><input type="checkbox" name="first"${c.saved ? (c.first ? ' checked' : '') : ' checked'}><span class="tab-switch-ui" aria-hidden="true"></span><span><b>Try it first</b><small>Before Gemini; off puts it last, as a backup</small></span></label>
                 <div class="kr-actions">
@@ -92,7 +92,7 @@ const KeyRing = (() => {
             </div>` : `
             <form class="kr-form" data-kr="form">
                 <label class="sr-only" for="${pre}kr-${p.id}">${p.name} API key</label>
-                <span class="kr-input"><input id="${pre}kr-${p.id}" name="key" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key (${p.prefix}…)"${locked ? ' disabled' : ''}>
+                <span class="kr-input"><input id="${pre}kr-${p.id}" name="key" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${k.needs_reentry ? 'Saved key can no longer be read. Paste it again' : `Paste your key (${p.prefix}…)`}"${locked ? ' disabled' : ''}>
                     <button type="button" class="kr-eye" data-kr="eye" aria-label="Show the key" aria-pressed="false">${icon('eye')}</button></span>
                 <button type="submit" class="btn btn-primary btn-sm"${locked ? ' disabled' : ''}>Save</button>
             </form>`}

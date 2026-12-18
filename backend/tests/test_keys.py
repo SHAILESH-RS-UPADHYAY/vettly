@@ -56,8 +56,8 @@ GROQ = "gsk_" + "q" * 48 + "1234"
 # 1. both free keys saved side by side; only the last four characters ever come back
 client.post("/api/ai-key", json={"provider": "gemini", "key": GEMINI}, headers=A)
 r = client.post("/api/ai-key", json={"provider": "groq", "key": GROQ}, headers=A).json()
-assert r["keys"]["gemini"] == {"saved": True, "last4": "WXYZ"}, r
-assert r["keys"]["groq"] == {"saved": True, "last4": "1234"}, r
+assert r["keys"]["gemini"] == {"saved": True, "last4": "WXYZ", "needs_reentry": False}, r
+assert r["keys"]["groq"] == {"saved": True, "last4": "1234", "needs_reentry": False}, r
 assert r["order"] == ["gemini", "groq", "anthropic", "openai"], r
 for path in ("/api/ai-key",):
     body = client.get(path, headers=A).text
@@ -115,3 +115,9 @@ docs = exp.json()["documents"]
 assert docs["profile"]["name"] == "Asha" and "ai_keys" not in docs and GEMINI not in exp.text, list(docs)
 assert "profile" not in client.get("/api/me/export", headers=B).json()["documents"], "export leaked across users"
 print("export check passed")
+
+# 8. a new KEY_ENCRYPTION_SECRET: old keys can't be read, so they show as needing re-entry, not as saved
+os.environ["KEY_ENCRYPTION_SECRET"] = "a-different-secret"
+g = client.get("/api/ai-key", headers=A).json()["keys"]["gemini"]
+assert g["saved"] is False and g["needs_reentry"] is True, g
+print("re-entry check passed")

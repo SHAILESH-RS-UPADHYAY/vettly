@@ -101,6 +101,7 @@ r = save(GOOD)
 assert r.status_code == 200, r.text
 c = r.json()["keys"]["custom"]
 assert c == {
+    "needs_reentry": False,
     "saved": True,
     "last4": "1234",
     "base_url": "https://openrouter.ai/api/v1",

@@ -86,11 +86,20 @@ def _saved(uid: str) -> dict:
 def status() -> dict:
     uid = users.user_id()
     doc = _doc(uid)
-    saved = {p: v for p, v in doc.items() if p in PROVIDERS}
+    readable = decrypted_keys(uid)
+    # stored but unreadable (KEY_ENCRYPTION_SECRET changed): not saved, and the page asks for the key again
+    saved = {p: v for p, v in doc.items() if p in PROVIDERS and PROVIDERS[p] in readable}
+    lost = {p for p in doc if p in PROVIDERS and p not in saved}
     used = _count(uid)
-    keys = {p: {"saved": p in saved, "last4": saved.get(p, {}).get("last4", "")} for p in ORDER}
+    keys = {
+        p: {"saved": p in saved, "last4": saved.get(p, {}).get("last4", ""), "needs_reentry": p in lost} for p in ORDER
+    }
     c = doc.get("custom")
+    c_lost = bool(c) and decrypted_custom(uid) is None
+    if c_lost:
+        c = None
     keys["custom"] = {
+        "needs_reentry": c_lost,
         "saved": bool(c),
         "last4": (c or {}).get("last4", ""),
         "base_url": (c or {}).get("base_url", ""),
