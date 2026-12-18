@@ -44,7 +44,7 @@ class _Sql:
         else:
             import psycopg  # only needed when the app runs against Postgres
 
-            self._connect = lambda: psycopg.connect(url, autocommit=True)
+            self._connect = lambda: psycopg.connect(url, autocommit=True, connect_timeout=10)
             self._p = "%s"
         self._conn = None
         self._lock = threading.Lock()

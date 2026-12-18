@@ -3,6 +3,8 @@
 Run locally with `python main.py` from backend/. On Vercel, api/index.py imports `app` from here.
 """
 
+import asyncio
+import contextvars
 import logging
 import os
 import re
@@ -76,10 +78,18 @@ async def who_is_asking(request: Request, call_next):
     allowance.own_custom.set(None)
     shared_left = None  # free answers left today, when this answer runs on Vettly's shared keys
     if request.method != "OPTIONS" and users.is_protected(request.url.path):
-        try:
+
+        def check():
             users.authenticate(request.headers.get("authorization", ""))
-            if allowance.is_ai(request.url.path, request.method):
-                shared_left = allowance.begin_ai_call()
+            return allowance.begin_ai_call() if allowance.is_ai(request.url.path, request.method) else None
+
+        try:
+            # token check and usage count hit the network and the database: run them off the event loop,
+            # then bring back what they set (who is asking, their own keys) into this request
+            ctx = contextvars.copy_context()
+            shared_left = await asyncio.to_thread(ctx.run, check)
+            for var, value in ctx.items():
+                var.set(value)
         except users.AuthError as e:
             return JSONResponse(status_code=e.status, content={"detail": str(e)})
         except allowance.LimitReached as e:
